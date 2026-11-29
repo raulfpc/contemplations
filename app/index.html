@@ -1,0 +1,986 @@
+<title>Contemplações</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Biblioteca pessoal de contemplações para memorizar palavra a palavra.">
+<style>
+/* Layout: one quiet screen. A single centred line of large type, controls at the edges, nothing else. */
+:root {
+  --bg: #f4efe7;
+  --ink: #3a3229;
+  --muted: #8a7f70;
+  --faint: #bdb3a5;
+  --track: #e9e2d6;
+  --thumb: #fffcf6;
+  --line: #e2d9cb;
+  --press: rgba(58, 50, 41, .07);
+  --scrim: rgba(40, 34, 27, .28);
+  --sheet: #f8f4ee;
+  --shadow: 0 1px 2px rgba(58, 50, 41, .12), 0 2px 8px rgba(58, 50, 41, .06);
+
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --ease: cubic-bezier(.22, .78, .24, 1);
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-app-theme="light"]) {
+    --bg: #161411; --ink: #ebe3d6; --muted: #8e8578; --faint: #5b544b; --track: #25221e;
+    --thumb: #3b362f; --line: #2b2823; --press: rgba(235, 227, 214, .07); --scrim: rgba(0, 0, 0, .5);
+    --sheet: #1f1c18; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]:not([data-app-theme="light"]),
+:root[data-app-theme="dark"] {
+  --bg: #161411; --ink: #ebe3d6; --muted: #8e8578; --faint: #5b544b; --track: #25221e;
+  --thumb: #3b362f; --line: #2b2823; --press: rgba(235, 227, 214, .07); --scrim: rgba(0, 0, 0, .5);
+  --sheet: #1f1c18; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+
+@property --fade-a { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-b { syntax: "<length>"; inherits: false; initial-value: 48px; }
+* { box-sizing: border-box; }
+html { height: 100%; box-sizing: border-box; background: var(--bg); }
+body {
+  height: 100%; margin: 0; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .3s ease, color .3s ease;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+button:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+svg { display: block; }
+
+.app {
+  height: 100%;
+  display: flex; flex-direction: column;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+}
+.view { flex: 1; min-height: 0; }
+
+.icon-btn {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--muted);
+  transition: background-color .2s ease, color .2s ease;
+}
+.icon-btn:active { background: var(--press); }
+.icon-btn svg { width: 24px; height: 24px; }
+
+/* ---------- Catalogue ---------- */
+.catalogue { display: flex; flex-direction: column; }
+.cat-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-block: 12px 4px; min-height: 64px;
+}
+.cat-head h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+.cat-head .icon-btn { margin-right: -12px; }
+.cat-list { list-style: none; margin: 12px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cat-list li + li { border-top: 1px solid var(--line); }
+.cat-item {
+  width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+  padding-block: 18px; border-radius: 4px;
+}
+.cat-item:active { background: var(--press); }
+.cat-text { display: grid; gap: 6px; min-width: 0; }
+.cat-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cat-title { font-size: 21px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
+.cat-excerpt { font-size: 16px; color: var(--muted); line-height: 1.4; }
+.cat-item svg { width: 22px; height: 22px; color: var(--faint); }
+
+/* ---------- Contemplation: portrait grid ---------- */
+.contemplation {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-rows: 56px auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "back top set"
+    "title title title"
+    "mode mode mode"
+    "panel panel panel";
+}
+#backBtn { grid-area: back; align-self: center; margin-left: -8px; }
+#settingsBtn { grid-area: set; align-self: center; justify-self: end; margin-right: -8px; }
+.top-label {
+  grid-area: top; align-self: center; justify-self: center; margin: 0;
+  font-size: 17px; font-weight: 600; color: var(--muted);
+}
+.c-title {
+  grid-area: title; margin: 6px 0 0; text-align: center;
+  font-size: clamp(20px, 5.6vw, 26px); font-weight: 650; line-height: 1.28; letter-spacing: -.005em;
+  text-wrap: balance; padding-inline: 8px;
+}
+.mode { grid-area: mode; justify-self: center; margin-top: 18px; }
+.panel { grid-area: panel; min-height: 0; }
+
+/* ---------- Segmented control ---------- */
+.seg {
+  position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto;
+  background: var(--track); border-radius: 999px; padding: 4px;
+}
+.seg-thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px;
+  background: var(--thumb); box-shadow: var(--shadow);
+  transition: transform .28s var(--ease), width .28s var(--ease);
+}
+.seg button {
+  position: relative; z-index: 1; min-height: 44px; padding: 0 20px; border-radius: 999px;
+  font-size: 17px; font-weight: 600; color: var(--muted); white-space: nowrap;
+  transition: color .2s ease;
+}
+.seg button.on { color: var(--ink); }
+.seg.no-anim .seg-thumb { transition: none; }
+
+/* ---------- Memorisation ---------- */
+.memorize { display: flex; flex-direction: column; position: relative; }
+.stage {
+  --inset: 20px;
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
+  touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, transparent var(--fade-a, 0px), #000 var(--fade-b, 48px));
+          mask-image: linear-gradient(to right, transparent 0, transparent var(--fade-a, 0px), #000 var(--fade-b, 48px));
+  transition: --fade-a .3s var(--ease), --fade-b .3s var(--ease);
+}
+.stage.still { transition: none; }
+.stage:active { cursor: grabbing; }
+.track { position: absolute; inset: 0; }
+.u {
+  position: absolute; left: 0; top: 0;
+  transform-origin: 0 0;
+  font-size: 100px; line-height: 1.25; font-weight: 700; letter-spacing: -.012em;
+  white-space: pre; color: var(--ink);
+  transition: transform .24s var(--ease), opacity .16s ease-out;
+  pointer-events: none;
+}
+/* The newly revealed unit arrives a beat after the previous one has stepped aside. */
+.u.enter { transition: transform .32s var(--ease), opacity .2s ease-out .07s; }
+.u.exit { transition: transform .22s var(--ease), opacity .12s ease-out; }
+.measure {
+  position: absolute; left: -9999px; top: 0; visibility: hidden; pointer-events: none;
+  font-family: var(--sans); font-size: 100px; line-height: 1.25; font-weight: 700; letter-spacing: -.012em; white-space: pre;
+}
+.hint {
+  position: absolute; left: 0; right: 0; bottom: 10px; margin: 0; padding-inline: 24px;
+  text-align: center; font-size: 15px; color: var(--muted); pointer-events: none;
+  transition: opacity .3s ease;
+}
+.hint:empty { opacity: 0; }
+
+.controls {
+  flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  height: 92px; padding-bottom: 8px;
+}
+.nav {
+  width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%;
+  color: var(--muted); transition: background-color .2s ease, color .2s ease, opacity .2s ease;
+}
+.nav svg { width: 30px; height: 30px; }
+.nav:active { background: var(--press); color: var(--ink); }
+.nav.prev { margin-left: -14px; }
+.nav.next { margin-right: -14px; justify-self: end; }
+.nav[disabled] { opacity: .3; cursor: default; }
+.nav[disabled]:active { background: none; }
+.restart {
+  justify-self: center; height: 48px; min-width: 48px; padding: 0 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--faint); font-size: 15px; font-weight: 600;
+  transition: background-color .2s ease, color .2s ease, opacity .2s ease;
+}
+.restart svg { width: 22px; height: 22px; flex: none; }
+.restart .confirm { display: none; }
+.restart.armed { background: var(--track); color: var(--ink); padding: 0 16px 0 12px; }
+.restart.armed .confirm { display: inline; }
+.restart[disabled] { opacity: 0; pointer-events: none; }
+
+/* ---------- Reading ---------- */
+.read {
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
+  padding: 28px max(22px, env(safe-area-inset-right, 0px)) 56px max(22px, env(safe-area-inset-left, 0px));
+}
+.read article { max-width: 34em; margin: 0 auto; }
+.read p {
+  margin: 0 0 1.1em; font-size: clamp(19px, 1.2vw + 14px, 22px); line-height: 1.72;
+  text-wrap: pretty; hyphens: manual;
+}
+.read p + p { text-indent: 1.4em; margin-top: -.3em; }
+
+/* ---------- Settings sheet ---------- */
+.sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade .2s ease; }
+.sheet-panel {
+  position: relative; width: 100%; max-width: 480px;
+  background: var(--sheet); border-radius: 20px 20px 0 0;
+  padding: 10px max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  display: grid; gap: 22px; animation: rise .26s var(--ease);
+}
+.sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--faint); justify-self: center; opacity: .6; }
+.opt { display: grid; gap: 10px; }
+.opt-label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.opt .seg { display: grid; grid-auto-columns: 1fr; }
+.opt .seg button { padding: 0 10px; font-size: 16px; }
+.opt-note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+
+/* ---------- Wide screens (landscape phones, tablets, desktop): arrows move to the sides ---------- */
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) {
+  .stage { --inset: 84px; }
+  .controls {
+    position: absolute; inset: 0; height: auto; padding: 0; pointer-events: none;
+    display: block;
+  }
+  .controls > * { pointer-events: auto; }
+  .nav { position: absolute; top: 50%; margin-top: -36px; }
+  .nav.prev { left: 0; margin-left: -6px; }
+  .nav.next { right: 0; margin-right: -6px; }
+  .restart { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); }
+  .hint { bottom: 64px; }
+}
+
+/* ---------- Short landscape (phones on their side): one compact header row ---------- */
+@media (min-aspect-ratio: 1/1) and (max-height: 600px) {
+  .contemplation {
+    grid-template-columns: 48px minmax(0, 1fr) auto 48px;
+    grid-template-rows: 56px minmax(0, 1fr);
+    grid-template-areas:
+      "back title mode set"
+      "panel panel panel panel";
+    column-gap: 8px;
+  }
+  .top-label { display: none; }
+  .c-title {
+    margin: 0; align-self: center; text-align: left; padding-inline: 0;
+    font-size: 17px; font-weight: 600; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mode { margin-top: 0; align-self: center; }
+  .mode button { min-height: 40px; font-size: 16px; padding: 0 16px; }
+  .restart { bottom: 4px; }
+  .hint { bottom: 58px; }
+  .read { padding-top: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u { transition: opacity .15s linear; }
+  .seg-thumb, .sheet-panel, .sheet-scrim { transition: none; animation: none; }
+}
+</style>
+
+<div class="app" id="app">
+
+  <!-- Catalogue -->
+  <section class="view catalogue" id="catalogue" hidden>
+    <header class="cat-head">
+      <h1>Contemplações</h1>
+      <button class="icon-btn" data-open-settings aria-label="Preferências">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </header>
+    <ul class="cat-list" id="catList"></ul>
+  </section>
+
+  <!-- One contemplation -->
+  <section class="view contemplation" id="contemplation" hidden>
+    <button class="icon-btn" id="backBtn" aria-label="Voltar às contemplações">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <p class="top-label">Contemplações</p>
+    <button class="icon-btn" id="settingsBtn" data-open-settings aria-label="Preferências">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    </button>
+    <h1 class="c-title" id="cTitle"></h1>
+    <div class="seg mode" id="modeSeg" role="group" aria-label="Modo">
+      <span class="seg-thumb"></span>
+      <button id="modeMem" data-value="memorize">Memorizar</button>
+      <button id="modeRead" data-value="read">Ler</button>
+    </div>
+
+    <div class="panel memorize" id="memorize">
+      <div class="stage" id="stage">
+        <div class="track" id="track" aria-live="polite"></div>
+        <p class="hint" id="hint"></p>
+      </div>
+      <div class="controls">
+        <button class="nav prev" id="prevBtn" aria-label="Recuar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5L7.5 12 15 19.5"/></svg>
+        </button>
+        <button class="restart" id="restartBtn" aria-label="Recomeçar do início">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4"/><path d="M4.5 4.5v4h4"/></svg>
+          <span class="confirm">Recomeçar?</span>
+        </button>
+        <button class="nav next" id="nextBtn" aria-label="Revelar a seguinte">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5L16.5 12 9 19.5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel read" id="read" hidden>
+      <article id="readText" lang="pt"></article>
+    </div>
+  </section>
+
+  <!-- Preferences -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-scrim" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Preferências">
+      <div class="sheet-grip"></div>
+      <div class="opt">
+        <p class="opt-label">Revelação</p>
+        <div class="seg" id="groupSeg" role="group" aria-label="Revelação">
+          <span class="seg-thumb"></span>
+          <button id="grpSmart" data-value="smart">Agrupada</button>
+          <button id="grpWord" data-value="word">Palavra a palavra</button>
+        </div>
+        <p class="opt-note" id="groupNote"></p>
+      </div>
+      <div class="opt">
+        <p class="opt-label">Aparência</p>
+        <div class="seg" id="themeSeg" role="group" aria-label="Aparência">
+          <span class="seg-thumb"></span>
+          <button id="thAuto" data-value="auto">Automática</button>
+          <button id="thLight" data-value="light">Clara</button>
+          <button id="thDark" data-value="dark">Escura</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <span class="measure" id="measure" aria-hidden="true"></span>
+</div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   1. SOURCE TEXTS
+   Each contemplation is transcribed verbatim. Paragraphs are separate
+   strings; words hyphenated only by the printed line breaks are rejoined.
+   To add a contemplation, append an object with a new unique id.
+   ===================================================================== */
+const CONTEMPLATIONS = [
+  {
+    id: "perigos-renascimentos-inferiores",
+    title: "Os perigos dos renascimentos inferiores",
+    group: "Escopo inicial",
+    paragraphs: [
+      "Quando o óleo de uma lamparina é totalmente consumido, a chama se extingue, porque a chama é produzida pelo óleo; mas, quando o nosso corpo morre, a nossa consciência não se extingue, porque a consciência não é produzida pelo corpo. Quando morremos, nossa mente tem de deixar este corpo atual, que é apenas uma morada temporária, e encontrar outro corpo, assim como um pássaro que deixa o ninho e voa para outro. A nossa mente não tem liberdade de permanecer e não tem escolha para onde ir. Somos soprados para o lugar do nosso próximo renascimento pelos ventos das nossas ações, ou carma (nossa boa ou má fortuna). Se o carma que amadurecer na hora da nossa morte for negativo, teremos, com toda a certeza, um renascimento inferior. Carma negativo grave causa renascimento no inferno, carma negativo mediano causa renascimento como fantasma faminto, e carma negativo leve causa renascimento como um animal.",
+      "É muito fácil cometer carma negativo grave. Por exemplo, ao simplesmente esmagarmos um mosquito motivados por raiva, criamos a causa para renascer no inferno. Durante esta vida e em todas as nossas incontáveis vidas anteriores, cometemos muitas ações negativas graves. A não ser que já tenhamos purificado essas ações por meio de praticarmos sincera confissão, seus potenciais permanecem em nosso continuum mental, e qualquer um desses potenciais negativos poderá amadurecer quando morrermos. Mantendo isso em mente, devemos nos perguntar: “Se eu morrer hoje, onde estarei amanhã? É muito provável que eu me encontre no reino animal, entre os fantasmas famintos ou no inferno. Se alguém hoje me chamasse de vaca estúpida, acharia difícil tolerar isso, mas o que eu faria se realmente me tornasse uma vaca, um porco ou um peixe – o alimento de seres humanos?”."
+    ]
+  }
+];
+
+/* =====================================================================
+   2. TOKENISATION AND GROUPING
+   Atoms are the original words, in order. A token made only of
+   punctuation (such as a dash) travels with the word after it.
+   Units are what one step reveals; they only ever join whole atoms.
+   ===================================================================== */
+const TextModel = (() => {
+  const LEADS = new Set((
+    "o a os as um uma uns umas " +
+    "do da dos das no na nos nas ao aos à às pelo pela pelos pelas num numa nuns numas dum duma " +
+    "deste desta destes destas neste nesta nestes nestas desse dessa desses dessas nesse nessa nesses nessas " +
+    "de em por para com sem até sob " +
+    "meu minha meus minhas teu tua teus tuas seu sua seus suas nosso nossa nossos nossas " +
+    "este esta estes estas esse essa esses essas " +
+    "me te se lhe vos lhes " +
+    "não e ou"
+  ).split(" "));
+  const MAX_ATOMS = 3;
+  const ONLY_PUNCT = /^[^\p{L}\p{N}]+$/u;
+
+  function atoms(c) {
+    const out = [];
+    c.paragraphs.forEach((p, para) => {
+      let carry = "";
+      for (const w of p.trim().split(/\s+/)) {
+        if (ONLY_PUNCT.test(w)) { carry = carry ? carry + " " + w : w; continue; }
+        out.push({ text: carry ? carry + " " + w : w, para });
+        carry = "";
+      }
+      if (carry) out[out.length - 1].text += " " + carry;
+    });
+    out.forEach((a, i) => (a.i = i));
+    return out;
+  }
+
+  // A word leads into the next one only if it is a short connector and
+  // nothing (comma, full stop…) closes it.
+  function leads(a) {
+    const k = a.text.toLocaleLowerCase("pt").replace(/^[^\p{L}\p{N}]+/u, "");
+    return LEADS.has(k);
+  }
+
+  function unit(as, s, e) {
+    return { text: as.slice(s, e + 1).map(a => a.text).join(" "), a0: s, a1: e, para: as[s].para };
+  }
+
+  // fits(text): can this group still be shown large on the current screen?
+  // breakAfter: an atom that must end a unit (the last word already revealed),
+  // so regrouping never uncovers a hidden word.
+  function units(as, mode, fits = () => true, breakAfter = -1) {
+    if (mode === "word") return as.map((a, i) => unit(as, i, i));
+    const out = [];
+    let i = 0;
+    while (i < as.length) {
+      let j = i;
+      while (j + 1 < as.length && as[j + 1].para === as[i].para && leads(as[j])) j++;
+      if (i <= breakAfter && breakAfter < j) j = breakAfter;
+      let s = i;
+      // Too long? Release leading connectors one at a time.
+      while (s < j && (j - s + 1 > MAX_ATOMS || !fits(unit(as, s, j).text))) s++;
+      // Released connectors stay together when the word they lead into stands alone
+      // ("a nossa" | "consciência"); otherwise they go one by one ("de" | "uma lamparina").
+      if (s === j && s - i >= 2 && fits(unit(as, i, s - 1).text)) out.push(unit(as, i, s - 1));
+      else for (let k = i; k < s; k++) out.push(unit(as, k, k));
+      out.push(unit(as, s, j));
+      i = j + 1;
+    }
+    return out;
+  }
+
+  return { atoms, units };
+})();
+
+/* =====================================================================
+   3. STATE AND PERSISTENCE
+   Saved instantly in this browser, and also (when the viewer is signed
+   in) in the artifact's private per-person store, so the place survives
+   the app clearing local data and follows you between devices.
+   ===================================================================== */
+const Store = (() => {
+  const KEY = "contemplacoes.v1";
+  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", theme: "auto", through: {}, updatedAt: 0 };
+  let state = { ...defaults };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = { ...defaults, ...JSON.parse(raw) };
+  } catch (e) {}
+  if (!state.through || typeof state.through !== "object") state.through = {};
+
+  let remote = null, pushTimer = 0, pushing = false, dirty = false, touched = false;
+  const listeners = [];
+
+  function save(local = true) {
+    state.updatedAt = Date.now();
+    touched = true;
+    if (local) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+    schedulePush();
+  }
+  function schedulePush(delay = 1500) {
+    if (!remote) return;
+    dirty = true;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(push, delay);
+  }
+  async function push() {
+    if (!remote || pushing || !dirty) return;
+    pushing = true; dirty = false;
+    try { await remote.set(JSON.parse(JSON.stringify(state))); }
+    catch (e) { if (e && e.code === "unavailable") dirty = true; }
+    pushing = false;
+    if (dirty) schedulePush(2500);
+  }
+
+  async function connect() {
+    try {
+      if (!window.claude || typeof window.claude.use !== "function") return;
+      const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      if (!db || !user) return;
+      const id = await user.id();
+      if (!id) return;
+      const ref = db.doc("data/users/" + id + "/state");
+      const snap = await ref.get();
+      remote = ref;
+      const r = snap.exists ? snap.data() : null;
+      if (r && (r.updatedAt || 0) > (state.updatedAt || 0) && !touched) {
+        state = { ...defaults, ...r, through: { ...(r.through || {}) } };
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+        listeners.forEach(fn => fn());
+      } else if (!r || (state.updatedAt || 0) > (r.updatedAt || 0)) {
+        schedulePush(200);
+      }
+    } catch (e) { remote = null; }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { clearTimeout(pushTimer); push(); }
+  });
+
+  return {
+    get: () => state,
+    set(patch) { Object.assign(state, patch); save(); },
+    setThrough(id, n) { state.through[id] = n; save(); },
+    onRemote(fn) { listeners.push(fn); },
+    connect
+  };
+})();
+
+/* =====================================================================
+   4. MEMORISATION ENGINE
+   One horizontal line. The current unit is centred and sized to fit;
+   earlier units sit to its left, smaller and fading; later units do not
+   exist in the page until they are revealed.
+   ===================================================================== */
+const Memorize = (() => {
+  const stage = document.getElementById("stage");
+  const track = document.getElementById("track");
+  const meter = document.getElementById("measure");
+  const BASE = 100;
+  const TRAIL = 3;
+  const TRAIL_OPACITY = [1, .34, .17, .07, 0];
+
+  let units = [], cur = -1, dir = 1, onChange = () => {};
+  const els = new Map();
+  const widths = new Map();
+  let metrics = null;
+
+  function measureMetrics() {
+    meter.textContent = "";
+    const probe = document.createElement("span");
+    probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+    meter.append("Hx", probe);
+    const box = meter.getBoundingClientRect();
+    const baseline = (probe.getBoundingClientRect().top - box.top) / BASE; // baseline from top, in em
+    let cap = .71;
+    try {
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = "700 100px " + getComputedStyle(meter).fontFamily;
+      const m = ctx.measureText("H");
+      if (m.actualBoundingBoxAscent) cap = m.actualBoundingBoxAscent / BASE;
+    } catch (e) {}
+    meter.textContent = "";
+    metrics = { baseline: baseline > .5 && baseline < 1.2 ? baseline : .95, cap };
+  }
+
+  function width(text) {
+    let w = widths.get(text);
+    if (w === undefined) {
+      meter.textContent = text;
+      w = meter.getBoundingClientRect().width / BASE;
+      widths.set(text, w);
+    }
+    return w;
+  }
+
+  function geometry() {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const inset = parseFloat(getComputedStyle(stage).getPropertyValue("--inset")) || 4;
+    const avail = W - 2 * inset;
+    // baseFs: the reference size (trail, grouping). maxFs: short words may grow a little beyond it.
+    const baseFs = Math.max(30, Math.min(H * 0.40, avail * 0.27, 168));
+    const maxFs = Math.max(30, Math.min(H * 0.42, avail * 0.33, 184));
+    return { W, H, inset, avail, baseFs, maxFs };
+  }
+
+  // Where every visible unit should be right now.
+  function targets(g) {
+    const want = new Map();
+    if (cur < 0) return want;
+    const u = units[cur];
+    const fs = Math.min(g.maxFs, (g.avail * 0.97) / width(u.text));
+    const wc = width(u.text) * fs;
+    const xc = (g.W - wc) / 2;
+    // Optical centre: halfway up a capital, slightly lowered.
+    const baseY = g.H / 2 + metrics.cap * 0.48 * fs;
+    want.set(cur, { x: xc, y: baseY - metrics.baseline * fs, s: fs / BASE, o: 1 });
+
+    const tfs = Math.min(g.baseFs * 0.42, fs * 0.74);
+    let edge = xc;
+    for (let k = 1; k <= TRAIL + 1; k++) {
+      const i = cur - k;
+      if (i < 0) break;
+      const w = width(units[i].text) * tfs;
+      let gap = k === 1 ? 0.30 * tfs + 0.10 * fs : 0.30 * tfs;
+      if (units[i].para !== units[i + 1].para) gap += 0.9 * tfs; // a breath between paragraphs
+      edge -= gap;
+      const x = edge - w;
+      edge = x;
+      want.set(i, { x, y: baseY - metrics.baseline * tfs, s: tfs / BASE, o: TRAIL_OPACITY[k] ?? 0 });
+    }
+    return want;
+  }
+
+  function put(el, t, animate) {
+    el._t = t;
+    if (!animate) el.style.transition = "none";
+    el.style.transform = `translate(${t.x.toFixed(2)}px, ${t.y.toFixed(2)}px) scale(${t.s.toFixed(5)})`;
+    el.style.opacity = String(t.o);
+    if (!animate) { void el.offsetWidth; el.style.transition = ""; }
+  }
+
+  function drop(i, el, animate, g) {
+    if (el._leaving) return;
+    el._leaving = true;
+    el.setAttribute("aria-hidden", "true");
+    if (!animate) { el.remove(); els.delete(i); return; }
+    const t = el._t || { x: 0, y: 0, s: 1, o: 0 };
+    const shift = i > cur ? Math.min(g.W * 0.1, 48) : 0;
+    el.classList.remove("enter");
+    el.classList.add("exit");
+    put(el, { ...t, x: t.x + shift, o: 0 }, true);
+    el._rm = setTimeout(() => { if (els.get(i) === el) els.delete(i); el.remove(); }, 340);
+  }
+
+  function render(animate = true) {
+    if (!metrics || !stage.clientWidth || !stage.clientHeight) return;
+    const g = geometry();
+    const want = targets(g);
+    // The fade sits just left of the current unit and never touches it.
+    // On wide layouts it also hides everything under the side arrows.
+    const left = want.has(cur) ? want.get(cur).x : g.W / 2;
+    const fadeB = Math.max(0, Math.min(g.inset + 44, left - 6));
+    const floor = g.inset > 40 ? g.inset - 12 : 0;
+    const fadeA = Math.min(fadeB, Math.max(floor, fadeB - 48));
+    stage.classList.toggle("still", !animate);
+    stage.style.setProperty("--fade-a", fadeA.toFixed(1) + "px");
+    stage.style.setProperty("--fade-b", fadeB.toFixed(1) + "px");
+
+    for (const [i, el] of els) if (!want.has(i)) drop(i, el, animate, g);
+
+    for (const [i, t] of want) {
+      let el = els.get(i);
+      if (el && el._leaving) { clearTimeout(el._rm); el._leaving = false; el.classList.remove("exit"); }
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "u";
+        el.textContent = units[i].text;
+        if (i !== cur) el.setAttribute("aria-hidden", "true");
+        track.append(el);
+        els.set(i, el);
+        // New arrivals start invisible; the newly revealed unit glides in from the right.
+        const from = { ...t, o: 0 };
+        if (animate && i === cur && dir > 0) { from.x = t.x + Math.min(g.W * 0.1, 48); el.classList.add("enter"); }
+        put(el, from, false);
+      }
+      if (i !== cur) el.classList.remove("enter");
+      if (i === cur) el.removeAttribute("aria-hidden"); else el.setAttribute("aria-hidden", "true");
+      put(el, t, animate);
+    }
+  }
+
+  function clear() {
+    for (const el of els.values()) { clearTimeout(el._rm); el.remove(); }
+    els.clear();
+  }
+
+  return {
+    init() { measureMetrics(); },
+    width,
+    // Widest group (in em) that would still render at half the maximum size.
+    groupLimit() {
+      if (!metrics || !stage.clientWidth || !stage.clientHeight) return null;
+      const g = geometry();
+      return (g.avail * 0.97) / (0.5 * g.baseFs);
+    },
+    load(newUnits, index) { clear(); units = newUnits; cur = Math.max(-1, Math.min(index, units.length - 1)); render(false); },
+    onChange(fn) { onChange = fn; },
+    get index() { return cur; },
+    get units() { return units; },
+    next() {
+      if (cur >= units.length - 1) return false;
+      cur++; dir = 1; render(true); onChange(); return true;
+    },
+    prev() {
+      if (cur < 0) return false;
+      cur--; dir = -1; render(true); onChange(); return true;
+    },
+    restart() {
+      dir = -1; cur = -1; render(true); onChange();
+    },
+    relayout() { render(false); },
+    remeasure() { widths.clear(); measureMetrics(); render(false); }
+  };
+})();
+
+/* =====================================================================
+   5. GESTURES AND KEYS
+   A horizontal swipe fires once, as soon as it is clearly a swipe, and
+   then ignores the rest of that touch.
+   ===================================================================== */
+function bindGestures(stage, onNext, onPrev) {
+  let sx = 0, sy = 0, t0 = 0, id = null, fired = false;
+  const DIST = 34, FLICK = 18;
+  stage.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    id = e.pointerId; sx = e.clientX; sy = e.clientY; t0 = performance.now(); fired = false;
+    try { stage.setPointerCapture(id); } catch (err) {}
+  });
+  stage.addEventListener("pointermove", e => {
+    if (e.pointerId !== id || fired) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) >= DIST && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      fired = true;
+      dx < 0 ? onNext() : onPrev();
+    }
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    if (!fired && e.type === "pointerup") {
+      const dx = e.clientX - sx, dy = e.clientY - sy, dt = performance.now() - t0;
+      if (dt < 280 && Math.abs(dx) >= FLICK && Math.abs(dx) > Math.abs(dy) * 1.2) dx < 0 ? onNext() : onPrev();
+    }
+    id = null; fired = false;
+  };
+  stage.addEventListener("pointerup", end);
+  stage.addEventListener("pointercancel", end);
+}
+
+/* =====================================================================
+   6. APPLICATION: catalogue, contemplation view, modes, preferences
+   ===================================================================== */
+const App = (() => {
+  const $ = id => document.getElementById(id);
+  const catalogue = $("catalogue"), view = $("contemplation");
+  const memPanel = $("memorize"), readPanel = $("read");
+  const prevBtn = $("prevBtn"), nextBtn = $("nextBtn"), restartBtn = $("restartBtn"), hint = $("hint");
+  const sheet = $("sheet");
+  let current = null, atoms = [], restartTimer = 0, wakeLock = null;
+
+  const byId = id => CONTEMPLATIONS.find(c => c.id === id);
+
+  /* ---- segmented controls ---- */
+  function setSeg(seg, value, animate = true) {
+    const buttons = [...seg.querySelectorAll("button")];
+    let on = null;
+    for (const b of buttons) {
+      const active = b.dataset.value === value;
+      b.classList.toggle("on", active);
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+      if (active) on = b;
+    }
+    placeThumb(seg, on, animate);
+  }
+  function placeThumb(seg, on, animate) {
+    on = on || seg.querySelector("button.on");
+    const thumb = seg.querySelector(".seg-thumb");
+    if (!on || !thumb || !on.offsetWidth) return;
+    seg.classList.toggle("no-anim", !animate);
+    thumb.style.width = on.offsetWidth + "px";
+    thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+    if (!animate) { void thumb.offsetWidth; seg.classList.remove("no-anim"); }
+  }
+  function refreshThumbs() { document.querySelectorAll(".seg").forEach(s => placeThumb(s, null, false)); }
+
+  /* ---- theme ---- */
+  function applyTheme() {
+    const t = Store.get().theme;
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-app-theme", t);
+    else document.documentElement.removeAttribute("data-app-theme");
+  }
+
+  /* ---- catalogue ---- */
+  function buildCatalogue() {
+    const list = $("catList");
+    list.textContent = "";
+    for (const c of CONTEMPLATIONS) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.className = "cat-item";
+      const text = document.createElement("span");
+      text.className = "cat-text";
+      if (c.group) { const g = document.createElement("span"); g.className = "cat-eyebrow"; g.textContent = c.group; text.append(g); }
+      const t = document.createElement("span"); t.className = "cat-title"; t.textContent = c.title;
+      const ex = document.createElement("span"); ex.className = "cat-excerpt";
+      ex.textContent = c.paragraphs[0].split(/\s+/).slice(0, 6).join(" ") + "…";
+      text.append(t, ex);
+      b.append(text);
+      b.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>');
+      b.addEventListener("click", () => open(c.id));
+      li.append(b);
+      list.append(li);
+    }
+  }
+
+  /* ---- views ---- */
+  function showCatalogue(save = true) {
+    releaseWake();
+    current = null;
+    view.hidden = true;
+    catalogue.hidden = false;
+    if (save) Store.set({ view: "catalogue" });
+  }
+
+  function open(id, save = true) {
+    const c = byId(id);
+    if (!c) return showCatalogue(save);
+    current = c;
+    atoms = TextModel.atoms(c);
+    $("cTitle").textContent = c.title;
+    const art = $("readText");
+    art.textContent = "";
+    for (const p of c.paragraphs) { const el = document.createElement("p"); el.textContent = p; art.append(el); }
+    catalogue.hidden = true;
+    view.hidden = false;
+    if (save) Store.set({ view: "contemplation", currentId: id });
+    setMode(Store.get().mode, false, false);
+    loadUnits();
+  }
+
+  // Rebuild the reveal units and return to the same place in the text.
+  // Never reveals a word that was still hidden.
+  function buildUnits() {
+    const s = Store.get();
+    const through = s.through[current.id] ?? -1;
+    const limit = Memorize.groupLimit();
+    const fits = t => limit === null || Memorize.width(t) <= limit;
+    const units = TextModel.units(atoms, s.grouping, fits, through);
+    let index = -1;
+    for (let i = 0; i < units.length && units[i].a1 <= through; i++) index = i;
+    return { units, index };
+  }
+  function loadUnits() {
+    const { units, index } = buildUnits();
+    Memorize.load(units, index);
+    updateControls();
+  }
+  // After a rotation or resize, regroup only if the units actually change.
+  function regroup() {
+    if (!current || memPanel.hidden) return;
+    const { units, index } = buildUnits();
+    const sig = us => us.map(u => u.a1).join(",");
+    if (sig(units) === sig(Memorize.units)) { Memorize.relayout(); return; }
+    Memorize.load(units, index);
+    updateControls();
+  }
+
+  function setMode(mode, save = true, animate = true) {
+    const mem = mode !== "read";
+    memPanel.hidden = !mem;
+    readPanel.hidden = mem;
+    setSeg($("modeSeg"), mem ? "memorize" : "read", animate);
+    if (save) Store.set({ mode: mem ? "memorize" : "read" });
+    if (mem) { requestAnimationFrame(regroup); }
+    else releaseWake();
+  }
+
+  /* ---- memorisation controls ---- */
+  function updateControls() {
+    const i = Memorize.index, n = Memorize.units.length;
+    prevBtn.disabled = i < 0;
+    nextBtn.disabled = i >= n - 1;
+    restartBtn.disabled = i < 0;
+    if (i < 0) disarmRestart();
+    hint.textContent = i < 0 ? "Desliza para revelar a primeira palavra"
+      : i >= n - 1 ? "Fim da contemplação" : "";
+  }
+
+  function afterMove() {
+    if (!current) return;
+    const i = Memorize.index;
+    Store.setThrough(current.id, i < 0 ? -1 : Memorize.units[i].a1);
+    disarmRestart();
+    updateControls();
+    keepAwake();
+  }
+
+  function next() { if (!sheet.hidden) return; Memorize.next(); }
+  function prev() { if (!sheet.hidden) return; Memorize.prev(); }
+
+  function disarmRestart() { clearTimeout(restartTimer); restartBtn.classList.remove("armed"); }
+  function onRestart() {
+    if (restartBtn.classList.contains("armed")) { disarmRestart(); Memorize.restart(); return; }
+    restartBtn.classList.add("armed");
+    clearTimeout(restartTimer);
+    restartTimer = setTimeout(disarmRestart, 3200);
+  }
+
+  /* ---- keep the screen on while memorising ---- */
+  async function keepAwake() {
+    if (wakeLock || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } catch (e) { wakeLock = null; }
+  }
+  function releaseWake() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+
+  /* ---- preferences sheet ---- */
+  function groupNote() {
+    $("groupNote").textContent = Store.get().grouping === "smart"
+      ? "Artigos e pequenas palavras de ligação aparecem com a palavra seguinte, como em “o óleo” ou “a nossa mente”."
+      : "Cada passo revela exatamente uma palavra.";
+  }
+  function openSheet() {
+    const s = Store.get();
+    sheet.hidden = false;
+    setSeg($("groupSeg"), s.grouping, false);
+    setSeg($("themeSeg"), s.theme, false);
+    groupNote();
+    $(s.grouping === "smart" ? "grpSmart" : "grpWord").focus({ preventScroll: true });
+  }
+  function closeSheet() { sheet.hidden = true; }
+
+  function applyRemote() {
+    const s = Store.get();
+    applyTheme();
+    if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
+    else showCatalogue(false);
+  }
+
+  function init() {
+    applyTheme();
+    buildCatalogue();
+    Memorize.init();
+    Memorize.onChange(afterMove);
+
+    $("backBtn").addEventListener("click", () => showCatalogue());
+    document.querySelectorAll("[data-open-settings]").forEach(b => b.addEventListener("click", openSheet));
+    sheet.querySelector("[data-close]").addEventListener("click", closeSheet);
+
+    $("modeSeg").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (b) setMode(b.dataset.value);
+    });
+    $("groupSeg").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (Store.get().grouping === b.dataset.value) return;
+      Store.set({ grouping: b.dataset.value });
+      setSeg($("groupSeg"), b.dataset.value);
+      groupNote();
+      if (current) loadUnits();
+    });
+    $("themeSeg").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      Store.set({ theme: b.dataset.value });
+      setSeg($("themeSeg"), b.dataset.value);
+      applyTheme();
+    });
+
+    prevBtn.addEventListener("click", prev);
+    nextBtn.addEventListener("click", next);
+    restartBtn.addEventListener("click", onRestart);
+    bindGestures($("stage"), next, prev);
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !sheet.hidden) { closeSheet(); return; }
+      if (!sheet.hidden || view.hidden || memPanel.hidden) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) next(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); if (!e.repeat) prev(); }
+    });
+
+    new ResizeObserver(() => { regroup(); refreshThumbs(); }).observe($("stage"));
+    window.addEventListener("resize", refreshThumbs);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && current && !memPanel.hidden && Memorize.index >= 0) keepAwake();
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { Memorize.remeasure(); regroup(); });
+
+    // Reopen exactly where you left off.
+    const s = Store.get();
+    if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
+    else showCatalogue(false);
+
+    Store.onRemote(applyRemote);
+    Store.connect();
+  }
+
+  return { init };
+})();
+
+App.init();
+</script>

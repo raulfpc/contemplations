@@ -1,0 +1,97 @@
+# Design notes
+
+Why the app looks and behaves the way it does, with the numbers in `app/index.html` and the iterations that led
+to them. The goal is to feel more natural than uncovering a printed book word by word with your hand, and to stay
+an unobtrusive companion to a meditation practice.
+
+## Screen composition
+
+- **Portrait:** top bar (back ‹ · "Contemplações" · preferences), title, then the Memorizar | Ler pill. The stage
+  fills the rest. The bottom row has the ‹ and › arrows in the bottom corners and a faint ↺ between them.
+  - *Deviation from the mockup, on purpose:* the mockup put the arrows beside the word. Moving them to the bottom
+    corners gives the word the full screen width (about 25% larger for long words on a 360px phone) and puts
+    them under the thumb for one-handed use.
+- **Wide (aspect ≥ 1 and width ≥ 560px):** the arrows move to the vertical middle of the sides, the restart moves
+  to the bottom centre, and the stage reserves `--inset: 84px` per side.
+- **Short landscape (aspect ≥ 1 and height ≤ 600px):** a single compact header row (back · title · toggle ·
+  preferences), so almost all the height goes to the word.
+- **Hint line** only at the start ("Desliza para revelar a primeira palavra") and the end ("Fim da contemplação").
+  No progress indicators anywhere, by request.
+
+## Reveal engine (`Memorize`)
+
+- **Elements:** each revealed unit is an absolutely positioned `div.u`, rendered at a 100px base and moved with
+  `transform: translate(x,y) scale(s)`. It uses `translate`, not `translate3d`, so text re-rasterizes crisply
+  once at rest.
+- **Current unit size:** `fs = min(maxFs, 0.97·avail / width_em)`.
+  - `baseFs = max(30, min(0.40·H, 0.27·avail, 168))` is the reference for the trail and for grouping.
+  - `maxFs = max(30, min(0.42·H, 0.33·avail, 184))` lets short words like "de" or "é" grow a little bigger.
+- **Vertical centering:** optical, not by the line box. `baseline = H/2 + 0.48·capHeight·fs`, with the baseline
+  offset and cap height measured from the real font at startup.
+- **Trail:** up to 3 previous units at `tfs = min(0.42·baseFs, 0.74·fs)`, opacities `.34, .17, .07`, aligned on
+  the same baseline. There is an extra gap at paragraph breaks.
+- **Edge fade:** a CSS mask whose stops (`--fade-a`, `--fade-b`, animated through `@property`) follow the
+  current unit's left edge. The fade can never cover the current word. On wide layouts it also hides everything
+  under the side arrows.
+- **Concealment by construction:** units after the current one are never created. Going back fades the old
+  current out to the right and removes it.
+- **Transitions:** the previous unit steps aside first (transform 240ms, opacity 160ms). The new unit fades in
+  70ms later and glides 48px from the right (transform 320ms). Easing is `cubic-bezier(.22,.78,.24,1)`.
+  - *Iteration:* with equal timings, the shrinking previous unit overlapped the incoming one for most of the
+    animation, so the timings were staggered.
+- **Reduced motion:** opacity only.
+
+## Smart grouping (`TextModel`)
+
+- **Rules:** a word from `LEADS` (articles, contractions, short prepositions, possessives, demonstratives, clitic
+  pronouns, `não`, `e`, `ou`) joins the next word if nothing closes it (no comma or full stop), within a
+  paragraph. At most 3 atoms per group.
+- **Width-aware:** a group only forms if it would still render at ≥ 50% of `baseFs`. If a group doesn't fit,
+  leading connectors are released one by one ("de" | "uma lamparina"). When only the content word is left
+  alone, the released connectors stay together ("a nossa" | "consciência").
+  - *Iteration:* a fixed character cap let "as nossas incontáveis" fall to 30px on a 360px phone. Width-aware
+    grouping raised the minimum to 44px.
+  - Landscape therefore forms longer units ("de uma lamparina", "a nossa consciência"), which is what the brief
+    asked for.
+- **Punctuation-only tokens** (`–`) ride with the next word.
+- **Text is never modified.** Grouping is presentation only, and `check:text` proves both modes rebuild the
+  source exactly.
+
+## Navigation
+
+- **Swipe:** pointer events with `touch-action: none` on the stage. The swipe fires once when |dx| ≥ 34px and
+  is horizontal-dominant (1.2×), and the rest of that gesture is ignored. A quick flick (< 280ms, ≥ 18px) also
+  counts. Vertical drags do nothing.
+- **Arrows:** 72px touch targets, disabled at the boundaries.
+- **Keys:** ← and →, with key repeat ignored.
+- **Restart:** the first tap turns ↺ into a "Recomeçar?" pill for 3.2s, and a second tap restarts. This protects
+  against a stray thumb.
+- **Screen wake lock:** requested while memorizing; rejection is tolerated.
+
+## Persistence (`Store`)
+
+- **State:** `{ view, currentId, mode, grouping, theme, through: {id: atomIndex}, updatedAt }`.
+- **localStorage:** key `contemplacoes.v1`, written on every change.
+- **Remote sync:** when the viewer is signed in (`db` and `user` capabilities), a debounced write to
+  `data/users/<id>/state`. Rules allow only `admin` at the root and each person's own subtree, so only the owner
+  syncs. Public-link visitors keep their place in their own browser only.
+- **On load:** the newer of local and remote wins, unless the user has already interacted.
+- **Reopening** returns straight to the last contemplation, mode and position.
+
+## Visual identity
+
+- **Colors:** warm paper and ink, taken from the owner's mockup.
+  - Light: `--bg #f4efe7`, `--ink #3a3229`, `--muted #8a7f70`.
+  - Dark (for night practice): `--bg #161411`, `--ink #ebe3d6`.
+  - Theme follows the system by default. Preferences offer Automática, Clara and Escura via `data-app-theme`,
+    which never fights the viewer's own `data-theme`.
+- **Type:** system sans, bold 700 for the reveal (`-apple-system, …, Roboto, Inter, …`), with no web fonts, so it
+  works offline and loads instantly.
+- **Reading mode:** 19–22px, line-height 1.72, max 34em, first-line indent for later paragraphs.
+
+## Ideas considered and left out
+
+- Tapping the screen halves to advance: too easy to trigger by accident during meditation.
+- Progress indicators: explicitly unwanted.
+- Highlighting the memorized portion in reading mode: extra noise.
+- A serif reading face: legibility first, and consistency with the reveal mode.

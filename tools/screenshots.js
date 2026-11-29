@@ -1,0 +1,61 @@
+// Screenshots for visual review. LOOK at them (Read the PNGs, or the contact
+// sheets): taking screenshots is not the same as checking them.
+//   node tools/screenshots.js                         default set
+//   SIZES=360x640,844x390 STEPS=0,3,25 SCHEME=dark node tools/screenshots.js
+//   FRAMES=1 node tools/screenshots.js                also capture mid-transition frames
+// Output: out/shots/*.png, plus contact sheets out/shots/sheet-*.png when
+// ImageMagick `montage` is available.
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const { OUT, launch, openPage } = require('./lib');
+
+const SIZES = (process.env.SIZES || '360x640,390x760,430x860,844x390,1280x800').split(',');
+const STEPS = (process.env.STEPS || '0,2,7').split(',').map(Number);
+const SCHEMES = (process.env.SCHEME || 'light,dark').split(',');
+const dir = path.join(OUT, 'shots');
+
+(async () => {
+  fs.mkdirSync(dir, { recursive: true });
+  const browser = await launch();
+  const made = [];
+  for (const scheme of SCHEMES) {
+    for (const s of SIZES) {
+      const [width, height] = s.split('x').map(Number);
+      const { ctx, page, errors } = await openPage(browser, { width, height, scheme, open: false });
+      const shot = async name => { const f = path.join(dir, name + '.png'); await page.screenshot({ path: f }); made.push(f); };
+      await shot(`${scheme}-${s}-catalogue`);
+      await page.click('.cat-item'); await page.waitForTimeout(200);
+      let done = 0;
+      for (const n of STEPS) {
+        while (done < n) { await page.keyboard.press('ArrowRight'); done++; await page.waitForTimeout(30); }
+        await page.waitForTimeout(450);
+        await shot(`${scheme}-${s}-step${n}`);
+      }
+      if (process.env.FRAMES) {
+        await page.keyboard.press('ArrowRight');
+        for (const t of [40, 50, 50, 60]) { await page.waitForTimeout(t); await shot(`${scheme}-${s}-frame-fwd-${made.length}`); }
+        await page.waitForTimeout(400);
+        await page.keyboard.press('ArrowLeft');
+        for (const t of [40, 50, 50, 60]) { await page.waitForTimeout(t); await shot(`${scheme}-${s}-frame-back-${made.length}`); }
+        await page.waitForTimeout(400);
+      }
+      await page.click('#modeRead'); await page.waitForTimeout(300); await shot(`${scheme}-${s}-read`);
+      await page.click('#modeMem'); await page.click('#settingsBtn'); await page.waitForTimeout(350); await shot(`${scheme}-${s}-settings`);
+      if (errors.length) console.log(s, scheme, 'page errors:', errors);
+      await ctx.close();
+    }
+  }
+  await browser.close();
+  console.log(made.length + ' screenshots in ' + dir);
+  try {
+    for (const scheme of SCHEMES) for (const s of SIZES) {
+      const files = made.filter(f => path.basename(f).startsWith(`${scheme}-${s}-`) && !f.includes('frame'));
+      const [w, h] = s.split('x').map(Number);
+      const tile = w > h ? '3x' : `${files.length}x1`;
+      const g = w > h ? `${Math.min(w, 600)}x+6+6` : 'x560+6+6';
+      execSync(`montage ${files.map(f => `"${f}"`).join(' ')} -tile ${tile} -geometry ${g} -background "#888" "${path.join(dir, `sheet-${scheme}-${s}.png`)}"`);
+    }
+    console.log('contact sheets: ' + path.join(dir, 'sheet-*.png'));
+  } catch (e) { console.log('(montage unavailable; view the individual PNGs)'); }
+})();

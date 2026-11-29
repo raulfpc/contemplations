@@ -1,0 +1,13 @@
+{
+  "name": "contemplations",
+  "private": true,
+  "description": "Contemplações: a Claude Artifact for memorizing Buddhist contemplations word by word.",
+  "scripts": {
+    "preview": "node -e \"console.log(require('./tools/lib').buildPreview())\"",
+    "check:text": "node tools/check-text.js",
+    "check:interactions": "node tools/check-interactions.js",
+    "check:geometry": "node tools/check-geometry.js",
+    "check": "node tools/check-text.js && node tools/check-interactions.js && node tools/check-geometry.js",
+    "shots": "node tools/screenshots.js"
+  }
+}
