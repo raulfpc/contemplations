@@ -26,6 +26,12 @@ transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at sc
   Buddhist imagery, gradients or extra settings. Every element must justify itself. The text dominates.
 - **Concealment.** A word that hasn't been revealed must not be visible, or even present in the DOM.
 - **One gesture = one step.** No skipping, momentum or double advances.
+- **No faux affordances. The owner must never have to find one.** Anything that looks interactive (a button, a grip
+  or handle, a pointer or grab cursor, a sheet, a swipeable or scrollable area, a hint like "Desliza…") must do what
+  it signals, including platform conventions: swipe a sheet down to close it, system Back steps down one layer
+  (sheet → contemplation → catalogue), Escape closes, touch scrolling works. Before building any element, ask
+  "what will a person try with this?" and implement and test all of it. `npm run check:affordances` enforces
+  this: an interactive-looking element without a registered behavioural test fails the build.
 - **Maximum legibility** for a half-closed-eyes glance. Big, bold, plain system sans.
 - **Portuguese UI labels.** The UI copy follows the owner's mockup ("Desliza para revelar…"). The contemplation
   texts are whatever edition is photographed, kept exactly as printed.
@@ -40,7 +46,7 @@ transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at sc
 | 3. `Store` | Persistence. `localStorage['contemplacoes.v1']` instantly; plus a private per-person doc in the artifact `db` at `data/users/<userId>/state` (syncs devices; only for the signed-in owner). |
 | 4. `Memorize` | Reveal engine: absolute-positioned units moved with `transform` (translate+scale from a 100px base), current unit centered and fitted, up to 3 faded trailing units, a moving CSS mask that never touches the current unit. Future units are never created. |
 | 5. `bindGestures` | Pointer-event swipe: fires once per gesture as soon as it is clearly horizontal (34px), or on a quick flick. |
-| 6. `App` | Catalogue, contemplation view, Memorizar/Ler toggle, preferences sheet (grouping, theme), restart (two taps), wake lock, regrouping on resize/rotation. |
+| 6. `App` | Catalogue, contemplation view, Memorizar/Ler toggle, preferences sheet (grouping, theme; drag down to close), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer (`pushLayer`/`onPopState`). |
 
 Position is saved as `through[id]` = index of the last revealed **atom**, not unit, so it survives grouping
 changes and rotation. Regrouping forces a unit boundary at `through`, so it never uncovers a hidden word.
@@ -64,7 +70,7 @@ Consequences:
 Use the project skill **`visual-qa`**. Short version:
 
 ```bash
-npm run check          # text integrity + 33 interaction checks + per-unit geometry at 12 sizes
+npm run check          # text integrity + interactions + affordance audit + per-unit geometry at 12 sizes
 npm run shots          # out/shots/*.png and contact sheets out/shots/sheet-*.png
 ```
 

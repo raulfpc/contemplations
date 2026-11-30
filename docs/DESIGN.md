@@ -71,6 +71,14 @@ an unobtrusive companion to a meditation practice.
   (> 0.45 px/ms over the last move). Shorter or slower drags spring back, and upward drags meet a small
   elastic stop. A drag that starts on a button never presses it. Tapping outside and Escape use the same
   slide-down close. Added 2026-11-30 after the owner found swipes on the sheet did nothing.
+- **System Back:** one history entry per layer (`history.pushState({ctp})` with no URL change): catalogue
+  `cat` → contemplation `c` → preferences `sheet`. Android/browser Back steps down one layer. The on-screen ‹,
+  tapping outside, Escape and the drag-close also go through `history.back()` when their layer is on top, so
+  history never goes stale. On restore, `syncLayers()` rebuilds the catalogue entry beneath the reopened view.
+  `overscroll-behavior: none` keeps vertical drags from chaining into the host page's pull-to-refresh.
+- **Faux-affordance rule:** after the grip that couldn't be dragged (2026-11-30), every interactive-looking
+  element must be registered in `tools/check-affordances.js` with a behavioural test, and it must do everything
+  a person would try with it.
 
 ## Persistence (`Store`)
 

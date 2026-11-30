@@ -5,12 +5,14 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGE = path.join(ROOT, 'app', 'index.html');
+// PAGE can be overridden to test another version, e.g. PAGE=/tmp/old.html node tools/check-affordances.js
+const PAGE = process.env.PAGE ? path.resolve(process.env.PAGE) : path.join(ROOT, 'app', 'index.html');
 const OUT = path.join(ROOT, 'out');
 
 // Wrap app/index.html exactly like the Artifact publisher does: the page is
 // authored without <html>/<head>/<body>; publishing adds this skeleton.
-function buildPreview() {
+// transform(html) lets a check build a variant (e.g. a catalogue long enough to scroll).
+function buildPreview(transform = h => h, name = 'preview.html') {
   fs.mkdirSync(OUT, { recursive: true });
   const skeleton =
     '<!doctype html><html><head><meta charset=utf8>' +
@@ -18,8 +20,8 @@ function buildPreview() {
     '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}' +
     'body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>' +
     '</head><body>';
-  const file = path.join(OUT, 'preview.html');
-  fs.writeFileSync(file, skeleton + fs.readFileSync(PAGE, 'utf8') + '</body></html>');
+  const file = path.join(OUT, name);
+  fs.writeFileSync(file, skeleton + transform(fs.readFileSync(PAGE, 'utf8')) + '</body></html>');
   return 'file://' + file;
 }
 

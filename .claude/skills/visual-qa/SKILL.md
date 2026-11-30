@@ -20,9 +20,19 @@ and UX reviewer. Screenshots only count once you have looked at them and judged 
      clipping or overlap with arrows, restart, toggle or title. Prints the min and max font size. Keep the
      **smallest grouped unit ≥ ~44px on a 360px phone**. A single long word can't be split and may go lower
      (e.g. "permanentemente" is 35px at 360px). That's acceptable as long as it fills the width cleanly.
+   - `check:affordances`: the **faux-affordance guard**. It visits every view state, finds every element that
+     signals interactivity (buttons, links, own pointer or grab cursor, `touch-action:none`, grips and handles,
+     `[data-close]`, overflowing scroll areas), and FAILS on any that isn't registered with a behavioural test in
+     `AFFORDANCES`. It then runs those tests with real touch input, plus the platform conventions in
+     `CONVENTIONS` (system Back at every layer without leaving the page, Escape, arrow keys, touch scrolling).
+     When you add or change any interactive element, register it and test **everything a person will try**,
+     not just the action you built. A sheet invites swipe down, Back and an outside tap. A list invites scrolling.
+     A hint promises the gesture it names. Then prove the test can fail: run it against the old version
+     (`PAGE=/path/old.html node tools/check-affordances.js`) and see it go red.
 2. **Screenshots:** `npm run shots` (env: `SIZES`, `STEPS`, `SCHEME=light|dark`, `FRAMES=1` for mid-transition
    frames). Read `out/shots/sheet-*.png`.
-3. **Judge**, at minimum:
+3. **Judge**, at minimum (and first, the affordance walk: for each thing on screen, ask "what would I try with
+   this, with one thumb, half-asleep?", and make sure each answer works and is in `check:affordances`):
    - Is the current unit centered, huge and readable at a glance? Is anything clipped?
    - Are trailing words faint, small and fading at the left? Do they never sit under the side arrows (landscape)
      and never get masked into the current word?

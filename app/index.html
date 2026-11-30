@@ -40,9 +40,9 @@
 @property --fade-a { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-b { syntax: "<length>"; inherits: false; initial-value: 48px; }
 * { box-sizing: border-box; }
-html { height: 100%; box-sizing: border-box; background: var(--bg); }
+html { height: 100%; box-sizing: border-box; background: var(--bg); overscroll-behavior: none; }
 body {
-  height: 100%; margin: 0; overflow: hidden;
+  height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
   background: var(--bg); color: var(--ink);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -217,7 +217,9 @@ svg { display: block; }
   padding: 10px max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
   display: grid; gap: 22px; animation: rise .26s var(--ease);
   touch-action: none; /* vertical drags move the sheet instead of the page */
+  cursor: grab;
 }
+.sheet-panel:active { cursor: grabbing; }
 .sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--faint); justify-self: center; opacity: .6; }
 .opt { display: grid; gap: 10px; }
 .opt-label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -799,7 +801,7 @@ const App = (() => {
       text.append(t, ex);
       b.append(text);
       b.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>');
-      b.addEventListener("click", () => open(c.id));
+      b.addEventListener("click", () => { open(c.id); pushLayer("c"); });
       li.append(b);
       list.append(li);
     }
@@ -974,7 +976,7 @@ const App = (() => {
       if (!dragging) return;
       dragging = false;
       justDragged = true; setTimeout(() => { justDragged = false; }, 0);
-      if (e.type === "pointerup" && (dy > Math.min(120, panel.offsetHeight * 0.3) || (dy > 24 && v > 0.45))) { closeSheet(); return; }
+      if (e.type === "pointerup" && (dy > Math.min(120, panel.offsetHeight * 0.3) || (dy > 24 && v > 0.45))) { requestCloseSheet(); return; }
       panel.style.transition = "transform .26s var(--ease)";
       scrim.style.transition = "opacity .26s ease";
       panel.style.transform = "";
@@ -986,11 +988,41 @@ const App = (() => {
     panel.addEventListener("click", e => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
 
+  /* ---- system Back button (Android, browser) ----
+     One history entry per layer: catalogue ("cat") → contemplation ("c") → preferences ("sheet").
+     Back steps down one layer. The on-screen ‹, tapping outside the sheet, Escape and dragging the
+     sheet down all go through history too, so every way of going back behaves the same. */
+  const layer = () => (history.state && history.state.ctp) || "cat";
+  function pushLayer(v) { try { history.pushState({ ctp: v }, ""); } catch (e) {} }
+  function setLayer(v) { try { history.replaceState({ ctp: v }, ""); } catch (e) {} }
+  // After a restore, make history match the screen: the catalogue below, the open view on top.
+  function syncLayers() {
+    if (view.hidden) setLayer("cat");
+    else if (layer() === "cat") pushLayer("c");
+    else setLayer("c");
+  }
+  function goBack() {
+    if (layer() === "c") history.back();
+    else showCatalogue();
+  }
+  function requestCloseSheet() {
+    if (sheet.hidden || closing) return;
+    if (layer() === "sheet") history.back();
+    else closeSheet();
+  }
+  function onPopState() {
+    const v = layer();
+    if (!sheet.hidden && v !== "sheet") closeSheet();
+    if (v === "cat" && !view.hidden) showCatalogue();
+    else if (v === "c" && view.hidden && byId(Store.get().currentId)) open(Store.get().currentId);
+  }
+
   function applyRemote() {
     const s = Store.get();
     applyTheme();
     if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
     else showCatalogue(false);
+    syncLayers();
   }
 
   function init() {
@@ -999,9 +1031,13 @@ const App = (() => {
     Memorize.init();
     Memorize.onChange(afterMove);
 
-    $("backBtn").addEventListener("click", () => showCatalogue());
-    document.querySelectorAll("[data-open-settings]").forEach(b => b.addEventListener("click", openSheet));
-    sheet.querySelector("[data-close]").addEventListener("click", closeSheet);
+    $("backBtn").addEventListener("click", goBack);
+    document.querySelectorAll("[data-open-settings]").forEach(b => b.addEventListener("click", () => {
+      if (!sheet.hidden || closing) return;
+      openSheet(); pushLayer("sheet");
+    }));
+    sheet.querySelector("[data-close]").addEventListener("click", requestCloseSheet);
+    window.addEventListener("popstate", onPopState);
     bindSheetDrag();
 
     $("modeSeg").addEventListener("click", e => {
@@ -1028,7 +1064,7 @@ const App = (() => {
     bindGestures($("stage"), next, prev);
 
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && !sheet.hidden) { closeSheet(); return; }
+      if (e.key === "Escape" && !sheet.hidden) { requestCloseSheet(); return; }
       if (!sheet.hidden || view.hidden || memPanel.hidden) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) next(); }
@@ -1046,6 +1082,7 @@ const App = (() => {
     const s = Store.get();
     if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
     else showCatalogue(false);
+    syncLayers();
 
     Store.onRemote(applyRemote);
     Store.connect();
