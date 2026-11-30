@@ -5,6 +5,11 @@ Claude Artifact. The owner (GitHub `raulfpc`) uses it daily from the Claude mobi
 with eyes half closed. They peek at the screen, recite the next word mentally, then reveal it. It replaces covering a
 printed book with one hand.
 
+Since 2026-11-30 anyone who opens it can also **add their own texts** (a friend of the owner uses it for poems):
+from photographs (Claude transcribes them on the viewer's own account) or pasted text. Poems can be revealed
+**verse by verse** or **stanza by stanza**. The built-in contemplations stay curated in this repo; own texts live
+per person (see Store/Library below), never in the repo.
+
 - **Live artifact:** https://claude.ai/artifact/PDXtrAH1Bn8z3TXtqrvWWG
 - **Source of truth:** `app/index.html`, published as-is. The Artifact publisher wraps it in the
   `<!doctype html><html><head>…<body>` skeleton, so the file has none of those tags.
@@ -41,12 +46,13 @@ transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at sc
 
 | Section | What it holds |
 |---|---|
-| 1. `CONTEMPLATIONS` | Source data: `{ id, title, group, paragraphs: [string] }`. Only place text lives. |
-| 2. `TextModel` | `atoms()` = original words (punctuation-only tokens like `–` ride with the next word). `units()` = what one step reveals. Smart grouping joins short connectors (`LEADS` set) to the next word, at most 3 atoms, and only if the group still renders ≥ 50% of the base size (`fits`). |
-| 3. `Store` | Persistence. `localStorage['contemplacoes.v1']` instantly; plus a private per-person doc in the artifact `db` at `data/users/<userId>/state` (syncs devices; only for the signed-in owner). |
-| 4. `Memorize` | Reveal engine: absolute-positioned units moved with `transform` (translate+scale from a 100px base), current unit centered and fitted, up to 3 faded trailing units, a moving CSS mask that never touches the current unit. Future units are never created. |
+| 1. `CONTEMPLATIONS` | Built-in source data: `{ id, title, group, paragraphs: [string] }` (prose). |
+| 2. `TextModel` | `atoms()` = original words, each with its `para` (stanza) and `line` (verse); punctuation-only tokens like `–` ride with the next word. `units(atoms, mode)` = what one step reveals: `word`, `smart` (short connectors joined to the next word, ≤ 3 atoms, never across a verse, only if it still renders ≥ 50% of base size), `line` (a verse), `stanza`. `fromEditable`/`toEditable`: blank line = stanza/paragraph; in a poem each line is a verse. |
+| 3. `Cloud`, `Store`, `Library` | `Cloud` resolves `{db, uid}` only if this viewer may write (owner, editor). `Store`: settings + positions in `localStorage['contemplacoes.v1']`, synced to `data/users/<uid>/state`. `Library`: the viewer's own texts `{id, title, author, kind: 'poem'|'prose', paragraphs, createdAt, updatedAt}` in `localStorage['contemplacoes.texts.v1']`, synced to `data/users/<uid>/library/texts/<id>`; deletions are tombstones. View-only visitors keep everything in their browser and the UI says so. |
+| 3b. `Importer` | Photos → `sample.json` with images (`modelTier: "complex"`), verbatim transcription + structure + `doubts`. Paste → Claude may only decide verse/stanza breaks; the answer is accepted only if it has **exactly the same non-space characters** (line-end hyphens may be rejoined), else the paste is kept as is (`local()`). Always followed by a human review step. |
+| 4. `Memorize` | Reveal engine, two layouts: `track` (words/groups on one horizontal line, faded trail to the left) and `line`/`stanza` blocks (largest font that fits, wrapped verses hang-indented in stanzas, previous block faded above). Future units are never created. |
 | 5. `bindGestures` | Pointer-event swipe: fires once per gesture as soon as it is clearly horizontal (34px), or on a quick flick. |
-| 6. `App` | Catalogue, contemplation view, Memorizar/Ler toggle, preferences sheet (grouping, theme; drag down to close), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer (`pushLayer`/`onPopState`). |
+| 6. `App` | Catalogue (sections "Os meus textos" / "Biblioteca" when own texts exist), text view, Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping`, poems `poemGrouping`; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → paste/photos → working → review → save; drafts survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`, `cat` → `ed`. |
 
 Position is saved as `through[id]` = index of the last revealed **atom**, not unit, so it survives grouping
 changes and rotation. Regrouping forces a unit boundary at `through`, so it never uncovers a hidden word.
@@ -61,8 +67,13 @@ Consequences:
   `app/index.html` (strip the skeleton). The page never republishes itself, so they should match; if not, ask.
 - Then publish with `file_path: app/index.html` and `url: <the URL above>`. **Omit `capabilities`** so the stored
   declaration is kept. It is `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"},
-  {"path": "data/users/{self}", "read": "interact", "write": "interact"}]}, "user": {}}`. Omit `icon` (it is
-  `book`). Never publish without `url`: that would create a second artifact.
+  {"path": "data/users/{self}", "read": "interact", "write": "interact"}]}, "user": {}, "sample": {"images": true}}`
+  (`sample` with images since 2026-11-30, for reading photographs). Omit `icon` (it is `book`). Never publish
+  without `url`: that would create a second artifact.
+- Who can save what: public-link visitors from outside the owner's account hold `view` and can never write the
+  store, so their own texts stay in their browser. To give a friend synced texts, the owner invites them by email
+  as **Editor** in the Share menu (that also lets them publish changes). Reading photos needs the viewer signed in
+  to Claude; it uses their own usage and asks their consent once.
 - Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it.
 
 ## Validation loop (mandatory, not optional)
@@ -70,7 +81,7 @@ Consequences:
 Use the project skill **`visual-qa`**. Short version:
 
 ```bash
-npm run check          # text integrity + interactions + affordance audit + per-unit geometry at 12 sizes
+npm run check          # text, interactions, own texts/editor, affordance audit, per-unit geometry at 12 sizes
 npm run shots          # out/shots/*.png and contact sheets out/shots/sheet-*.png
 ```
 
@@ -86,6 +97,11 @@ Environment notes:
   public (since 2026-11-30), but claude.ai serves headless browsers a bot-check page ("Just a moment…"), so
   Playwright cannot load the live artifact. Don't try to get around it; test locally.
 - ImageMagick `montage` is available for contact sheets.
+- `tools/lib.js` `openPage({ seed, mock })`: `seed: [POEM]` puts the test poem ("Autopsicografia", Pessoa, public
+  domain, `tools/fixtures/`) in the reader's library; `mock: { sample, db }` stands in for the claude.ai viewer
+  (Claude reading photos / structuring pastes, the private store, the viewer's identity). The real `sample` and
+  `db` only exist inside claude.ai, so these flows are verified against the stand-in.
+- `ONLY=<text> node tools/check-affordances.js` runs a single affordance check while debugging.
 
 ## Repo map
 

@@ -7,8 +7,9 @@
     "check:text": "node tools/check-text.js",
     "check:interactions": "node tools/check-interactions.js",
     "check:geometry": "node tools/check-geometry.js",
-    "check": "node tools/check-text.js && node tools/check-interactions.js && node tools/check-affordances.js && node tools/check-geometry.js",
+    "check": "node tools/check-text.js && node tools/check-interactions.js && node tools/check-library.js && node tools/check-affordances.js && node tools/check-geometry.js",
     "shots": "node tools/screenshots.js",
-    "check:affordances": "node tools/check-affordances.js"
+    "check:affordances": "node tools/check-affordances.js",
+    "check:library": "node tools/check-library.js"
   }
 }

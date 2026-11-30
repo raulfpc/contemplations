@@ -10,7 +10,7 @@
 //    Escape, arrow keys, touch scrolling.
 //
 // Run: node tools/check-affordances.js
-const { launch, openPage, buildPreview, check, finish } = require('./lib');
+const { launch, openPage, buildPreview, POEM, POEM_TEXT, check, finish } = require('./lib');
 
 let page, cdp, ctx;
 const PREVIEW = buildPreview();
@@ -29,7 +29,8 @@ async function drag(x, y, dx, dy, ms = 200, steps = 10) {
 }
 const box = sel => page.locator(sel).first().boundingBox();
 const center = async sel => { const b = await box(sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-const tap = async sel => { const c = await center(sel); await page.touchscreen.tap(c.x, c.y); await page.waitForTimeout(400); };
+// Like a person: scroll the control into view first, then touch it.
+const tap = async sel => { await page.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); const c = await center(sel); await page.touchscreen.tap(c.x, c.y); await page.waitForTimeout(400); };
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const visible = id => ev(id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; }, id);
 const idx = () => ev(() => Memorize.index);
@@ -44,8 +45,13 @@ const back = async () => {
 };
 
 /* ---------- view states ---------- */
+// A clean start. The outgoing page may still flush its state to the (mock) private store
+// as it unloads, so storage is cleared again once that has happened.
 async function fresh(url = PREVIEW) {
   if (page.url() !== url) await page.goto(url);
+  await ev(() => localStorage.clear());
+  await page.goto('about:blank');
+  await page.goto(url);
   await ev(() => localStorage.clear());
   await page.reload(); await page.waitForTimeout(300);
 }
@@ -58,7 +64,18 @@ const STATES = {
   read: async () => { await fresh(); await tap('.cat-item'); await tap('#modeRead'); },
   'sheet-from-contemplation': async () => { await fresh(); await tap('.cat-item'); await tap('#settingsBtn'); },
   'sheet-from-catalogue': async () => { await fresh(); await tap('.cat-head [data-open-settings]'); },
+  'editor-choose': async () => { await fresh(); await tap('#addBtn'); },
+  'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
+  'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
+  'editor-review': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1600); },
+  'poem-line': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400); },
+  'sheet-own-poem': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await tap('#settingsBtn'); },
 };
+async function seedPoem() {
+  await fresh();
+  await ev(p => localStorage.setItem('contemplacoes.texts.v1', JSON.stringify([p])), POEM);
+  await page.reload(); await page.waitForTimeout(300);
+}
 
 /* ---------- registry: selector → behavioural test ---------- */
 const AFFORDANCES = [
@@ -140,6 +157,71 @@ const AFFORDANCES = [
       await STATES.read();
       const c = await center('#read'); await drag(c.x, c.y + 150, 0, -250);
       return await ev(() => document.getElementById('read').scrollTop > 50); } },
+  { sel: '#addBtn', does: 'opens the editor to add a text', test: async () => {
+      await STATES.catalogue(); await tap('#addBtn'); return await visible('editor') && await visible('edChoose'); } },
+  { sel: '#edBack', does: 'leaves the editor (to the catalogue, or back to the text being edited)', test: async () => {
+      await STATES['editor-choose'](); await tap('#edBack'); const a = await visible('catalogue');
+      await STATES['sheet-own-poem'](); await tap('#editText'); await tap('#edBack');
+      return a && await visible('contemplation') && (await ev(() => document.getElementById('cTitle').textContent)) === 'Autopsicografia'; } },
+  { sel: '#edPhotos', does: 'opens the photo picker (and photos come back transcribed for review)', test: async () => {
+      await STATES['editor-choose']();
+      const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
+      await tap('#edPhotos'); const fc = await chooser;
+      await fc.setFiles({ name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex') });
+      await page.waitForTimeout(1900);
+      return fc.isMultiple() && await visible('edReview') && (await page.inputValue('#edText')) === 'Um verso'; } },
+  { sel: '#edPaste', does: 'opens the paste box', test: async () => {
+      await STATES['editor-choose'](); await tap('#edPaste'); return await visible('edPasteStep'); } },
+  { sel: '#edPasteArea', does: 'accepts typed or pasted text', test: async () => {
+      await STATES['editor-paste'](); await tap('#edPasteArea'); await page.keyboard.type('Olá');
+      return (await page.inputValue('#edPasteArea')) === 'Olá'; } },
+  { sel: '#edPasteGo', does: 'continues to the review (via Claude when available)', test: async () => {
+      await STATES['editor-review'](); return await visible('edReview') && (await page.inputValue('#edText')) === POEM_TEXT; } },
+  { sel: '#edCancel', does: 'stops Claude and returns to the pasted text', test: async () => {
+      await STATES['editor-working'](); await tap('#edCancel');
+      return await visible('edPasteStep') && (await page.inputValue('#edPasteArea')) === POEM_TEXT; } },
+  { sel: '#edTitle', does: 'edits the title that is saved', test: async () => {
+      await STATES['editor-review'](); await page.fill('#edTitle', 'Título novo'); await tap('#edSave');
+      return (await ev(() => document.getElementById('cTitle').textContent)) === 'Título novo'; } },
+  { sel: '#kindPoem, #kindProse', does: 'switches between poem and prose (help text and saved structure follow)', test: async () => {
+      await STATES['editor-review'](); await tap('#kindProse');
+      const help = await ev(() => document.getElementById('edHelp').textContent);
+      await tap('#edSave');
+      const prose = await ev(() => Memorize.layout === 'track' && document.getElementById('grpLine').hidden);
+      return /parágrafos/.test(help) && prose; } },
+  { sel: '#edText', does: 'edits the text that is saved, verse by verse', test: async () => {
+      await STATES['editor-review'](); await page.fill('#edText', 'Primeiro verso\nSegundo verso'); await tap('#edSave');
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
+      return (await ev(() => Memorize.units.map(u => u.text).join('|'))) === 'Primeiro verso|Segundo verso'; } },
+  { sel: '#edSave', does: 'saves the text into the catalogue and opens it', test: async () => {
+      await STATES['editor-review'](); await tap('#edSave');
+      const opened = await visible('contemplation');
+      await tap('#backBtn');
+      return opened && /Os meus textos/i.test(await ev(() => document.getElementById('catList').textContent)); } },
+  { sel: '#edDiscard', does: 'discards the draft and starts again', test: async () => {
+      await STATES['editor-review'](); await tap('#edDiscard'); return await visible('edChoose'); } },
+  { sel: '#editText', does: 'opens the text in the editor', test: async () => {
+      await STATES['sheet-own-poem'](); await tap('#editText');
+      return await visible('edReview') && (await page.inputValue('#edText')) === POEM_TEXT; } },
+  { sel: '#deleteText', does: 'first tap asks, second tap deletes', test: async () => {
+      await STATES['sheet-own-poem'](); await tap('#deleteText');
+      const asked = await visible('sheet') && /outra vez/.test(await ev(() => document.getElementById('deleteText').textContent));
+      await tap('#deleteText');
+      return asked && await visible('catalogue') && !(await ev(() => document.getElementById('catList').textContent.includes('Autopsicografia'))); } },
+  { sel: '#grpLine, #grpStanza', does: 'reveal a poem verse by verse, or stanza by stanza', test: async () => {
+      await STATES['sheet-own-poem'](); await tap('#grpStanza'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
+      const stanza = (await ev(() => Memorize.units[Memorize.index].text)).split('\n').length === 4;
+      await tap('#settingsBtn'); await tap('#grpLine'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
+      return stanza && (await ev(() => Memorize.layout)) === 'line' && !(await ev(() => Memorize.units[Memorize.index].text.includes('\n'))); } },
+  { sel: '#edBody', scroll: true, does: 'scrolls the editor when the review is longer than the screen', test: async () => {
+      await STATES['editor-review']();
+      const over = await ev(() => { const b = document.getElementById('edBody'); return b.scrollHeight > b.clientHeight + 2; });
+      if (!over) return false;
+      const b = await box('#edPhotosView').catch(() => null);
+      const c = await center('#edSave'); await drag(c.x + 120, Math.min(c.y, 600), 0, -250);
+      return await ev(() => document.getElementById('edBody').scrollTop > 50); } },
 ];
 
 /* ---------- platform conventions ---------- */
@@ -170,6 +252,19 @@ const CONVENTIONS = [
   { name: '→ and ← keys step through the text', test: async () => {
       await STATES['memorize-start'](); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowLeft'); return (await idx()) === 0; } },
+  { name: 'system Back from the editor returns to the catalogue, keeping the draft', test: async () => {
+      await STATES['editor-paste'](); await page.fill('#edPasteArea', 'Rascunho'); const same = await back();
+      const cat = await visible('catalogue'); await tap('#addBtn');
+      return same && cat && (await page.inputValue('#edPasteArea')) === 'Rascunho'; } },
+  { name: 'system Back while Claude is working cancels it and leaves the editor', test: async () => {
+      await STATES['editor-working'](); const same = await back(); await page.waitForTimeout(1600);
+      return same && await visible('catalogue') && !(await visible('editor')); } },
+  { name: 'system Back from editing a text returns to that text', test: async () => {
+      await STATES['sheet-own-poem'](); await tap('#editText'); const same = await back();
+      return same && await visible('contemplation') && !(await visible('editor')); } },
+  { name: 'after saving a new text, Back goes to the catalogue (not back into the editor)', test: async () => {
+      await STATES['editor-review'](); await tap('#edSave'); const same = await back();
+      return same && await visible('catalogue') && !(await visible('editor')); } },
 ];
 
 /* ---------- find everything that signals interactivity ---------- */
@@ -198,9 +293,27 @@ function scanAffordances(selectors) {
 
 (async () => {
   const browser = await launch();
-  ({ ctx, page } = await openPage(browser, { width: 390, height: 760, touch: true, open: false }));
+  // A signed-in viewer with Claude available (slow enough to see the working step).
+  ({ ctx, page } = await openPage(browser, { width: 390, height: 760, touch: true, open: false,
+    mock: { sample: { photos: { title: 'T', author: '', kind: 'poem', stanzas: [['Um verso']], doubts: [] }, paste: 'structure', delayMs: 1500 }, db: { writable: true } } }));
   cdp = await ctx.newCDPSession(page);
   const selectors = AFFORDANCES.map(a => a.sel);
+
+  // ONLY=<text> runs just the behaviour checks and conventions whose name contains <text> (for debugging).
+  const ONLY = process.env.ONLY;
+  if (ONLY) {
+    for (const a of AFFORDANCES.filter(a => (a.sel + a.does).includes(ONLY))) {
+      let ok = false, err = '';
+      try { ok = await a.test(); } catch (e) { err = ' (' + e.message.split('\n')[0] + ')'; }
+      check(ok, `${a.sel}: ${a.does}${err}`);
+    }
+    for (const c of CONVENTIONS.filter(c => c.name.includes(ONLY))) {
+      let ok = false, err = '';
+      try { ok = await c.test(); } catch (e) { err = ' (' + e.message.split('\n')[0] + ')'; }
+      check(ok, c.name + err);
+    }
+    await browser.close(); return finish();
+  }
 
   console.log('— Discovery: every element that looks interactive must be registered —');
   const seen = new Set();

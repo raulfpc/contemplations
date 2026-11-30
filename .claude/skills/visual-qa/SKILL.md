@@ -20,6 +20,9 @@ and UX reviewer. Screenshots only count once you have looked at them and judged 
      clipping or overlap with arrows, restart, toggle or title. Prints the min and max font size. Keep the
      **smallest grouped unit ≥ ~44px on a 360px phone**. A single long word can't be split and may go lower
      (e.g. "permanentemente" is 35px at 360px). That's acceptable as long as it fills the width cleanly.
+   - `check:library`: own texts end to end with three viewers (plain browser, signed-in owner with Claude and
+     sync, view-only visitor): paste and photo import, Claude's structure refused if it changes a word, review,
+     save, verse/stanza modes, edit, delete, persistence.
    - `check:affordances`: the **faux-affordance guard**. It visits every view state, finds every element that
      signals interactivity (buttons, links, own pointer or grab cursor, `touch-action:none`, grips and handles,
      `[data-close]`, overflowing scroll areas), and FAILS on any that isn't registered with a behavioural test in

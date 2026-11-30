@@ -13,6 +13,8 @@ fade. It is the digital version of covering a book with your hand and uncovering
 - **Memorizar:** word-by-word or smart grouping ("o óleo", "uma lamparina", "a nossa mente"). The grouping adapts
   to the screen, so landscape shows longer units in bigger type.
 - **Ler:** the full text, for calm reading.
+- **Your own texts:** tap + to add a poem, a prayer or any text, from photographs (Claude transcribes them word for
+  word) or pasted text. You review it before saving. Poems can be revealed verse by verse or stanza by stanza.
 - **Continuity:** reopens where you left off. Restarting takes two taps.
 - **Appearance:** light and dark themes. The screen stays awake while memorizing. No progress bars, scores or
   streaks.

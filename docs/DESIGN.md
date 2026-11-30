@@ -107,3 +107,30 @@ an unobtrusive companion to a meditation practice.
 - Progress indicators: explicitly unwanted.
 - Highlighting the memorized portion in reading mode: extra noise.
 - A serif reading face: legibility first, and consistency with the reveal mode.
+
+## Own texts and poems (2026-11-30)
+
+The owner's friend wanted to memorize poems, verse by verse or stanza by stanza, and to add them himself from
+photos or pasted text. One app serves everyone: the built-in contemplations stay curated in the repo, and each
+person's own texts are theirs alone.
+
+- **Where texts live.** Each viewer's texts live in `localStorage`, plus their private `data/users/<uid>/library`
+  in the artifact store when they may write (owner, or someone invited as Editor). Public-link visitors from
+  outside the account can only view the store, so their texts stay on their device, and the catalogue and the
+  review say so.
+- **Verbatim, even with Claude.**
+  - Photos: Claude transcribes on the careful tier and lists doubtful words. The review shows the photos under
+    the text.
+  - Pastes: Claude only decides the structure, and its answer is thrown away unless it holds exactly the same
+    non-space characters as the paste. This fixes double-spaced or broken verses without ever touching a word.
+  - Everything passes through a review screen where the text is editable before saving.
+- **Verse and stanza display.** These are vertical, unlike the horizontal word track: the block is fitted by
+  binary search to the largest font where it fits (56% of the stage height for a verse, 84% for a stanza). Verses
+  wrap with `text-wrap: balance`, and in stanzas a wrapped verse hangs, so its continuation reads as one verse.
+  The previous block sits above, at half size and faded. Typical sizes on a 360×640 phone are 42–63px per verse
+  and 35px per stanza; in landscape they are 80px and 50px.
+- **Settings per kind.** Prose keeps `grouping` (Agrupada / Palavra a palavra); poems have `poemGrouping`
+  (Agrupada / Palavra / Verso / Estrofe), default Verso. Switching mode mid-text never uncovers a hidden word:
+  the regrouping boundary at `through` splits the unit that contains it.
+- **Editing and deleting.** These live in the preferences sheet, under "Este texto", only for one's own texts.
+  Deleting takes two taps. Changing an own text's words resets its position, while a title-only edit keeps it.

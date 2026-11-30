@@ -15,6 +15,7 @@
   --scrim: rgba(40, 34, 27, .28);
   --sheet: #f8f4ee;
   --shadow: 0 1px 2px rgba(58, 50, 41, .12), 0 2px 8px rgba(58, 50, 41, .06);
+  --danger: #a8443a;
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --ease: cubic-bezier(.22, .78, .24, 1);
@@ -25,7 +26,7 @@
   :root:not([data-theme="light"]):not([data-app-theme="light"]) {
     --bg: #161411; --ink: #ebe3d6; --muted: #8e8578; --faint: #5b544b; --track: #25221e;
     --thumb: #3b362f; --line: #2b2823; --press: rgba(235, 227, 214, .07); --scrim: rgba(0, 0, 0, .5);
-    --sheet: #1f1c18; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    --sheet: #1f1c18; --shadow: 0 1px 2px rgba(0, 0, 0, .4); --danger: #d9776b;
     color-scheme: dark;
   }
 }
@@ -33,7 +34,7 @@
 :root[data-app-theme="dark"] {
   --bg: #161411; --ink: #ebe3d6; --muted: #8e8578; --faint: #5b544b; --track: #25221e;
   --thumb: #3b362f; --line: #2b2823; --press: rgba(235, 227, 214, .07); --scrim: rgba(0, 0, 0, .5);
-  --sheet: #1f1c18; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --sheet: #1f1c18; --shadow: 0 1px 2px rgba(0, 0, 0, .4); --danger: #d9776b;
   color-scheme: dark;
 }
 
@@ -229,6 +230,83 @@ svg { display: block; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 
+/* ---------- Verse and stanza blocks ---------- */
+.b {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  font-weight: 700; line-height: 1.16; letter-spacing: -.01em; color: var(--ink);
+  transition: transform .26s var(--ease), opacity .18s ease-out;
+  pointer-events: none; text-wrap: balance;
+}
+.b.line { text-align: center; }
+.b.stanza { text-align: left; }
+.b.stanza .v { padding-left: .8em; text-indent: -.8em; } /* a wrapped verse hangs, so its continuation reads as one verse */
+.b.enter { transition: transform .34s var(--ease), opacity .22s ease-out .06s; }
+.b.exit { transition: transform .22s var(--ease), opacity .12s ease-out; }
+.bmeasure { visibility: hidden; left: -9999px; font-family: var(--sans); transition: none; }
+.stage.vertical {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--fade-a, 0px), #000 var(--fade-b, 48px));
+          mask-image: linear-gradient(to bottom, transparent 0, transparent var(--fade-a, 0px), #000 var(--fade-b, 48px));
+}
+.read article.poem p { white-space: pre-line; text-indent: 0; margin: 0 0 1.3em; }
+
+/* ---------- Catalogue sections ---------- */
+.cat-head h1 { margin-right: auto; }
+.cat-head .icon-btn + .icon-btn { margin-left: 4px; }
+.cat-list li.cat-section { border-top: 0; padding-top: 22px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cat-list li.cat-section:first-child { padding-top: 4px; }
+.cat-list li.cat-section + li { border-top: 0; }
+.cat-section p { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cat-note { font-size: 13px; color: var(--muted); }
+
+/* ---------- Buttons used in the sheet and the editor ---------- */
+.btn {
+  min-height: 48px; padding: 0 20px; border-radius: 999px; font-size: 16px; font-weight: 600;
+  background: var(--track); color: var(--ink); transition: background-color .2s ease, opacity .2s ease;
+}
+.btn:active { opacity: .8; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn.quiet { background: none; color: var(--muted); }
+.btn.danger { color: var(--danger); }
+.btn.danger.armed { background: var(--danger); color: var(--bg); }
+.opt-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.opt-actions .btn { flex: 1; }
+
+/* ---------- Editor ---------- */
+.editor { display: flex; flex-direction: column; }
+.ed-bar { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; height: 56px; align-items: center; flex: none; }
+.ed-bar #edBack { margin-left: -8px; }
+.ed-bar .top-label { grid-area: auto; grid-column: 2; justify-self: center; margin: 0; font-size: 17px; font-weight: 600; color: var(--muted); }
+.ed-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 32px; }
+.ed-step { display: grid; gap: 12px; max-width: 34em; margin: 0 auto; padding-top: 8px; }
+.ed-lead { margin: 4px 0 8px; font-size: 18px; line-height: 1.5; }
+.ed-option {
+  display: grid; grid-template-columns: 28px 1fr; gap: 14px; align-items: start; text-align: left;
+  padding: 18px; border-radius: 16px; background: var(--track);
+}
+.ed-option:active { opacity: .85; }
+.ed-option svg { width: 28px; height: 28px; color: var(--ink); margin-top: 2px; }
+.ed-option strong { display: block; font-size: 18px; font-weight: 650; margin-bottom: 4px; }
+.ed-option small { display: block; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.ed-label { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+.ed-help, .ed-note { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.ed-error { margin: 0; font-size: 15px; line-height: 1.5; color: var(--danger); }
+.ed-error:empty { display: none; }
+.editor input, .editor textarea {
+  width: 100%; font: inherit; font-size: 17px; line-height: 1.6; color: var(--ink);
+  background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+}
+.editor textarea { min-height: 16em; resize: vertical; }
+.editor input:focus, .editor textarea:focus { outline: 2px solid var(--muted); outline-offset: 1px; }
+.editor .seg { justify-self: start; }
+.ed-photos { display: grid; gap: 10px; }
+.ed-photos img { width: 100%; border-radius: 12px; }
+.ed-working { justify-items: center; text-align: center; padding-top: 18vh; }
+.ed-working p { margin: 0; font-size: 18px; }
+.ed-dots { display: flex; gap: 6px; }
+.ed-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dot 1.2s ease-in-out infinite; }
+.ed-dots i:nth-child(2) { animation-delay: .15s; } .ed-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
 /* ---------- Wide screens (landscape phones, tablets, desktop): arrows move to the sides ---------- */
 @media (min-aspect-ratio: 1/1) and (min-width: 560px) {
   .stage { --inset: 84px; }
@@ -254,7 +332,7 @@ svg { display: block; }
       "panel panel panel panel";
     column-gap: 8px;
   }
-  .top-label { display: none; }
+  .contemplation .top-label { display: none; }
   .c-title {
     margin: 0; align-self: center; text-align: left; padding-inline: 0;
     font-size: 17px; font-weight: 600; color: var(--muted);
@@ -279,6 +357,9 @@ svg { display: block; }
   <section class="view catalogue" id="catalogue" hidden>
     <header class="cat-head">
       <h1>Contemplações</h1>
+      <button class="icon-btn" id="addBtn" aria-label="Adicionar texto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
       <button class="icon-btn" data-open-settings aria-label="Preferências">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
       </button>
@@ -326,19 +407,85 @@ svg { display: block; }
     </div>
   </section>
 
+  <!-- Add or edit a text -->
+  <section class="view editor" id="editor" hidden>
+    <div class="ed-bar">
+      <button class="icon-btn" id="edBack" aria-label="Voltar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <p class="top-label" id="edHeading">Novo texto</p>
+      <span aria-hidden="true"></span>
+    </div>
+    <div class="ed-body" id="edBody">
+      <div class="ed-step" id="edChoose">
+        <p class="ed-lead">Um poema, uma oração, qualquer texto que queiras saber de cor.</p>
+        <button class="ed-option" id="edPhotos" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          <span><strong>Fotografias</strong><small>Tira ou escolhe fotografias das páginas, pela ordem. O Claude transcreve-as palavra por palavra.</small></span>
+        </button>
+        <button class="ed-option" id="edPaste">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><path d="M9 5.5H6V20h12V5.5h-3"/><path d="M9 11h6M9 14.5h6"/></svg>
+          <span><strong>Colar texto</strong><small>Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados.</small></span>
+        </button>
+        <p class="ed-note" id="edChooseNote" hidden>Para ler fotografias, abre esta página no Claude com a tua conta.</p>
+        <p class="ed-error" id="edChooseError" role="alert"></p>
+        <input type="file" id="edFile" accept="image/*" multiple hidden>
+      </div>
+      <div class="ed-step" id="edPasteStep" hidden>
+        <label class="ed-label" for="edPasteArea">Texto</label>
+        <textarea id="edPasteArea" rows="12" placeholder="Cola aqui o texto, com as quebras de linha dos versos." lang="pt"></textarea>
+        <p class="ed-error" id="edPasteError" role="alert"></p>
+        <button class="btn primary" id="edPasteGo">Continuar</button>
+      </div>
+      <div class="ed-step ed-working" id="edWorking" hidden>
+        <p id="edWorkingText">A ler…</p>
+        <span class="ed-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <button class="btn" id="edCancel">Cancelar</button>
+      </div>
+      <div class="ed-step" id="edReview" hidden>
+        <p class="ed-note" id="edReviewNote" hidden></p>
+        <label class="ed-label" for="edTitle">Título</label>
+        <input id="edTitle" type="text" autocomplete="off" lang="pt">
+        <span class="ed-label">Tipo</span>
+        <div class="seg" id="kindSeg" role="group" aria-label="Tipo de texto">
+          <span class="seg-thumb"></span>
+          <button id="kindPoem" data-value="poem">Poema</button>
+          <button id="kindProse" data-value="prose">Prosa</button>
+        </div>
+        <label class="ed-label" for="edText">Texto</label>
+        <p class="ed-help" id="edHelp"></p>
+        <textarea id="edText" rows="14" spellcheck="false" lang="pt"></textarea>
+        <div class="ed-photos" id="edPhotosView" hidden></div>
+        <p class="ed-note" id="edLocal" hidden>Fica guardado só neste dispositivo.</p>
+        <p class="ed-error" id="edSaveError" role="alert"></p>
+        <button class="btn primary" id="edSave">Guardar</button>
+        <button class="btn quiet" id="edDiscard">Começar de novo</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Preferences -->
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-scrim" data-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="Preferências">
       <div class="sheet-grip"></div>
-      <div class="opt">
+      <div class="opt" id="optReveal">
         <p class="opt-label">Revelação</p>
         <div class="seg" id="groupSeg" role="group" aria-label="Revelação">
           <span class="seg-thumb"></span>
           <button id="grpSmart" data-value="smart">Agrupada</button>
           <button id="grpWord" data-value="word">Palavra a palavra</button>
+          <button id="grpLine" data-value="line" hidden>Verso</button>
+          <button id="grpStanza" data-value="stanza" hidden>Estrofe</button>
         </div>
         <p class="opt-note" id="groupNote"></p>
+      </div>
+      <div class="opt" id="optText" hidden>
+        <p class="opt-label">Este texto</p>
+        <div class="opt-actions">
+          <button class="btn" id="editText">Editar</button>
+          <button class="btn danger" id="deleteText">Apagar</button>
+        </div>
       </div>
       <div class="opt">
         <p class="opt-label">Aparência</p>
@@ -353,6 +500,7 @@ svg { display: block; }
   </div>
 
   <span class="measure" id="measure" aria-hidden="true"></span>
+  <div class="b bmeasure" id="bmeasure" aria-hidden="true"></div>
 </div>
 
 <script>
@@ -386,9 +534,11 @@ const CONTEMPLATIONS = [
 
 /* =====================================================================
    2. TOKENISATION AND GROUPING
-   Atoms are the original words, in order. A token made only of
+   Atoms are the original words, in order, each knowing its paragraph
+   (a stanza, in a poem) and its line (a verse). A token made only of
    punctuation (such as a dash) travels with the word after it.
-   Units are what one step reveals; they only ever join whole atoms.
+   Units are what one step reveals; they only ever join whole atoms:
+   one word, a small group, a whole verse ("line") or a stanza.
    ===================================================================== */
 const TextModel = (() => {
   const LEADS = new Set((
@@ -404,16 +554,27 @@ const TextModel = (() => {
   const MAX_ATOMS = 3;
   const ONLY_PUNCT = /^[^\p{L}\p{N}]+$/u;
 
+  // In a poem each paragraph string is a stanza and "\n" separates its verses.
   function atoms(c) {
     const out = [];
+    let line = -1;
     c.paragraphs.forEach((p, para) => {
-      let carry = "";
-      for (const w of p.trim().split(/\s+/)) {
-        if (ONLY_PUNCT.test(w)) { carry = carry ? carry + " " + w : w; continue; }
-        out.push({ text: carry ? carry + " " + w : w, para });
-        carry = "";
+      for (const verse of p.split("\n")) {
+        const words = verse.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) continue;
+        line++;
+        const start = out.length;
+        let carry = "";
+        for (const w of words) {
+          if (ONLY_PUNCT.test(w)) { carry = carry ? carry + " " + w : w; continue; }
+          out.push({ text: carry ? carry + " " + w : w, para, line });
+          carry = "";
+        }
+        if (carry) {
+          if (out.length > start) out[out.length - 1].text += " " + carry;
+          else out.push({ text: carry, para, line });
+        }
       }
-      if (carry) out[out.length - 1].text += " " + carry;
     });
     out.forEach((a, i) => (a.i = i));
     return out;
@@ -426,8 +587,11 @@ const TextModel = (() => {
     return LEADS.has(k);
   }
 
+  // Words on the same verse are joined by a space, verses by a line break.
   function unit(as, s, e) {
-    return { text: as.slice(s, e + 1).map(a => a.text).join(" "), a0: s, a1: e, para: as[s].para };
+    let text = as[s].text;
+    for (let k = s + 1; k <= e; k++) text += (as[k].line === as[k - 1].line ? " " : "\n") + as[k].text;
+    return { text, a0: s, a1: e, para: as[s].para, line: as[s].line };
   }
 
   // fits(text): can this group still be shown large on the current screen?
@@ -435,11 +599,20 @@ const TextModel = (() => {
   // so regrouping never uncovers a hidden word.
   function units(as, mode, fits = () => true, breakAfter = -1) {
     if (mode === "word") return as.map((a, i) => unit(as, i, i));
+    if (mode === "line" || mode === "stanza") {
+      const key = mode === "line" ? "line" : "para";
+      const out = [];
+      let s = 0;
+      for (let k = 1; k <= as.length; k++) {
+        if (k === as.length || as[k][key] !== as[s][key] || k - 1 === breakAfter) { out.push(unit(as, s, k - 1)); s = k; }
+      }
+      return out;
+    }
     const out = [];
     let i = 0;
     while (i < as.length) {
       let j = i;
-      while (j + 1 < as.length && as[j + 1].para === as[i].para && leads(as[j])) j++;
+      while (j + 1 < as.length && as[j + 1].line === as[i].line && leads(as[j])) j++;
       if (i <= breakAfter && breakAfter < j) j = breakAfter;
       let s = i;
       // Too long? Release leading connectors one at a time.
@@ -454,18 +627,51 @@ const TextModel = (() => {
     return out;
   }
 
-  return { atoms, units };
+  // The editable form: stanzas or paragraphs separated by a blank line. In a poem each
+  // line is a verse; in prose a single line break is only wrapping.
+  function fromEditable(raw, kind) {
+    const blocks = String(raw).replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/)
+      .map(b => b.split("\n").map(l => l.trim().replace(/\s+/g, " ")).filter(Boolean))
+      .filter(b => b.length);
+    return kind === "poem" ? blocks.map(b => b.join("\n")) : blocks.map(b => b.join(" "));
+  }
+  const toEditable = paragraphs => paragraphs.join("\n\n");
+
+  return { atoms, units, fromEditable, toEditable };
 })();
 
 /* =====================================================================
    3. STATE AND PERSISTENCE
-   Saved instantly in this browser, and also (when the viewer is signed
-   in) in the artifact's private per-person store, so the place survives
-   the app clearing local data and follows you between devices.
+   Everything is saved instantly in this browser. When the viewer is
+   signed in and may write (the owner, or someone invited as an editor),
+   it is also kept in their private space in the artifact's store
+   (data/users/<id>/…), which nobody else can read, and follows them
+   between devices. Visitors who may only view keep it in this browser.
    ===================================================================== */
+const Cloud = (() => {
+  let p = null;
+  // Resolves { db, uid } when this viewer can keep private data in the store, else null.
+  function get() {
+    if (!p) p = (async () => {
+      try {
+        if (!window.claude || typeof window.claude.use !== "function") return null;
+        const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+        if (!db || !user) return null;
+        const uid = await user.id();
+        if (!uid) return null;
+        const [owner, editor, writer] = await Promise.all([
+          user.isOwner().catch(() => false), user.canEdit().catch(() => false), user.can("data.write").catch(() => null)]);
+        return owner || editor || writer === true ? { db, uid } : null;
+      } catch (e) { return null; }
+    })();
+    return p;
+  }
+  return { get };
+})();
+
 const Store = (() => {
   const KEY = "contemplacoes.v1";
-  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", theme: "auto", through: {}, updatedAt: 0 };
+  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", poemGrouping: "line", theme: "auto", through: {}, updatedAt: 0 };
   let state = { ...defaults };
   try {
     const raw = localStorage.getItem(KEY);
@@ -492,19 +698,16 @@ const Store = (() => {
     if (!remote || pushing || !dirty) return;
     pushing = true; dirty = false;
     try { await remote.set(JSON.parse(JSON.stringify(state))); }
-    catch (e) { if (e && e.code === "unavailable") dirty = true; }
+    catch (e) { if (e && e.code === "unavailable") dirty = true; else remote = null; }
     pushing = false;
     if (dirty) schedulePush(2500);
   }
 
   async function connect() {
     try {
-      if (!window.claude || typeof window.claude.use !== "function") return;
-      const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
-      if (!db || !user) return;
-      const id = await user.id();
-      if (!id) return;
-      const ref = db.doc("data/users/" + id + "/state");
+      const c = await Cloud.get();
+      if (!c) return;
+      const ref = c.db.doc("data/users/" + c.uid + "/state");
       const snap = await ref.get();
       remote = ref;
       const r = snap.exists ? snap.data() : null;
@@ -531,23 +734,184 @@ const Store = (() => {
   };
 })();
 
+// The viewer's own texts (poems, prayers, anything they add). Deleted texts leave a
+// small marker so the deletion also reaches their other devices.
+const Library = (() => {
+  const KEY = "contemplacoes.texts.v1";
+  let items = [];
+  try { const raw = localStorage.getItem(KEY); if (raw) items = JSON.parse(raw); } catch (e) {}
+  if (!Array.isArray(items)) items = [];
+  let col = null, status = "pending"; // pending → synced | local
+  const listeners = [];
+  const notify = () => listeners.forEach(fn => fn());
+  function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} }
+  function upsert(t) {
+    const i = items.findIndex(x => x.id === t.id);
+    if (i >= 0) items[i] = t; else items.push(t);
+    writeLocal();
+  }
+  async function pushOne(t) {
+    if (!col) return false;
+    try { await col.doc(t.id).set(JSON.parse(JSON.stringify(t))); return true; }
+    catch (e) {
+      if (!e || e.code !== "unavailable") { col = null; status = "local"; notify(); }
+      return false;
+    }
+  }
+  async function connect() {
+    const c = await Cloud.get();
+    if (!c) { status = "local"; notify(); return; }
+    try {
+      const ref = c.db.doc("data/users/" + c.uid + "/library").collection("texts");
+      const snap = await ref.get();
+      col = ref; status = "synced";
+      const remote = new Map(snap.docs.map(d => [d.id, d.data()]));
+      for (const [, r] of remote) {
+        const l = items.find(x => x.id === r.id);
+        if (r && r.id && (!l || (r.updatedAt || 0) > (l.updatedAt || 0))) upsert(r);
+      }
+      for (const l of items.slice()) {
+        const r = remote.get(l.id);
+        if (!r || (l.updatedAt || 0) > (r.updatedAt || 0)) { if (!(await pushOne(l))) break; }
+      }
+    } catch (e) { col = null; status = "local"; }
+    notify();
+  }
+  return {
+    all: () => items.filter(t => !t.deleted).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)),
+    find: id => items.find(t => t.id === id && !t.deleted) || null,
+    save(t) { t.updatedAt = Date.now(); upsert(t); pushOne(t); },
+    remove(id) { const t = { id, deleted: true, updatedAt: Date.now() }; upsert(t); pushOne(t); },
+    get status() { return status; },
+    onChange(fn) { listeners.push(fn); },
+    connect
+  };
+})();
+
+/* =====================================================================
+   3b. IMPORTING TEXTS
+   From photographs: Claude (on the viewer's own account, with their
+   consent) transcribes the pages verbatim and returns the structure.
+   From pasted text: Claude only decides where verses and stanzas break,
+   and the result is accepted only if it holds exactly the same
+   characters as what was pasted; otherwise the pasted line breaks are
+   used as they are. Either way the person reviews the text before saving.
+   ===================================================================== */
+const Importer = (() => {
+  let sp = null;
+  const sampler = () => (sp ||= (async () => {
+    try { return window.claude && typeof window.claude.use === "function" ? await window.claude.use("sample") : null; }
+    catch (e) { return null; }
+  })());
+
+  async function photoLimits() {
+    const s = await sampler();
+    if (!s) return null;
+    try { const l = await s.limits(); return l && l.images ? l.images : null; } catch (e) { return null; }
+  }
+
+  const squash = s => String(s).replace(/\s+/g, "");
+  const dehyphen = s => String(s).replace(/(\p{L})-[ \t]*\r?\n[ \t]*(\p{L})/gu, "$1$2");
+  function sameText(original, r) {
+    const body = squash(r.stanzas.flat().join(""));
+    const withTitle = squash((r.title || "") + r.stanzas.flat().join(""));
+    return [squash(original), squash(dehyphen(original))].some(o => o === body || o === withTitle);
+  }
+
+  function shape(r) {
+    if (!r || typeof r !== "object" || !Array.isArray(r.stanzas)) return null;
+    const stanzas = r.stanzas
+      .map(b => (Array.isArray(b) ? b : [b]).map(l => String(l ?? "").trim().replace(/\s+/g, " ")).filter(Boolean))
+      .filter(b => b.length);
+    if (!stanzas.length) return null;
+    return {
+      title: String(r.title || "").trim(), author: String(r.author || "").trim(),
+      kind: r.kind === "prose" ? "prose" : "poem", stanzas,
+      doubts: Array.isArray(r.doubts) ? r.doubts.map(String).filter(Boolean).slice(0, 20) : []
+    };
+  }
+  const editable = (kind, stanzas) => stanzas.map(b => b.join(kind === "poem" ? "\n" : " ")).join("\n\n");
+
+  // Without Claude: blank lines separate stanzas, every other line break is a verse.
+  function local(raw) {
+    const blocks = String(raw).replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/)
+      .map(b => b.split("\n").map(l => l.trim()).filter(Boolean)).filter(b => b.length);
+    const lines = blocks.flat();
+    const avg = lines.reduce((n, l) => n + l.length, 0) / Math.max(1, lines.length);
+    const kind = lines.length >= 2 && avg < 60 ? "poem" : "prose";
+    return { title: "", author: "", kind, text: editable(kind, blocks), doubts: [], how: "local" };
+  }
+
+  const PASTE = `You are formatting a text that someone pasted into an app for memorising texts word for word. Decide only its structure. Never change, add or remove a single letter, accent, digit or punctuation mark.
+
+Reply with only JSON: {"title": string, "kind": "poem" | "prose", "stanzas": [[string]]}
+
+- "poem": each inner array is one stanza and each string one verse. Pasted poems are often damaged: every verse separated by a blank line, verses broken in the wrong place, or stanza breaks lost. Rebuild the real verses and stanzas.
+- "prose": each inner array holds exactly one string, a whole paragraph, with its wrapped lines joined by a space.
+- You may only change spaces and line breaks, and rejoin a word that a hyphen split at the end of a line.
+- "title": the title if the text begins with one (then leave it out of "stanzas"), otherwise "".
+
+The text:
+`;
+
+  const PHOTOS = `These photographs show, in this order, the pages of a text that someone wants to memorise word for word. Transcribe it exactly.
+
+Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "prose", "stanzas": [[string]], "doubts": [string]}
+
+- Copy every word, letter, accent, capital letter and punctuation mark exactly as printed, including quotation marks and dashes. Do not correct, modernise, translate, complete or summarise anything.
+- Rejoin a word split by a hyphen only because the printed line ended; keep hyphens that belong to the word.
+- Leave out page numbers, running headers and footers, and footnote markers.
+- "poem": each inner array is one stanza and each string one verse. A verse too long for the page that continues on the next printed line (usually indented) is still one verse. A stanza break is the extra vertical space between groups of verses.
+- "prose": each inner array holds exactly one string, a whole paragraph.
+- "title" and "author": as printed, or "" when not shown. Do not repeat them in "stanzas".
+- "doubts": any words you could not read with certainty, written as you transcribed them. Empty if none.`;
+
+  async function fromPaste(raw, signal) {
+    const fallback = local(raw);
+    const s = await sampler();
+    if (!s) return fallback;
+    let r = null;
+    try { r = shape(await s.json(PASTE + raw, { modelTier: "default", signal })); }
+    catch (e) { if (e && e.code === "cancelled") throw e; return fallback; }
+    if (!r || !sameText(raw, r)) return fallback;
+    return { title: r.title, author: "", kind: r.kind, text: editable(r.kind, r.stanzas), doubts: [], how: "claude" };
+  }
+
+  async function fromPhotos(files, signal) {
+    const s = await sampler();
+    if (!s) throw { code: "not_granted" };
+    const r = shape(await s.json(PHOTOS, { images: [...files], modelTier: "complex", signal }));
+    if (!r) throw { code: "empty_completion" };
+    return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts: r.doubts, how: "photos" };
+  }
+
+  return { photoLimits, fromPaste, fromPhotos, local, available: async () => !!(await sampler()) };
+})();
+
 /* =====================================================================
    4. MEMORISATION ENGINE
-   One horizontal line. The current unit is centred and sized to fit;
-   earlier units sit to its left, smaller and fading; later units do not
-   exist in the page until they are revealed.
+   Two layouts, one rule: only revealed units exist in the page.
+   - "track" (words, groups): one horizontal line. The current unit is
+     centred and sized to fit; earlier units sit to its left, smaller
+     and fading.
+   - "line" / "stanza" (verses, stanzas): the current verse or stanza is
+     a block, as large as fits; the previous one sits above it, smaller
+     and fading, like a hand sliding down the page.
    ===================================================================== */
 const Memorize = (() => {
   const stage = document.getElementById("stage");
   const track = document.getElementById("track");
   const meter = document.getElementById("measure");
+  const bmeter = document.getElementById("bmeasure");
   const BASE = 100;
   const TRAIL = 3;
   const TRAIL_OPACITY = [1, .34, .17, .07, 0];
+  const BLOCK_TRAIL_OPACITY = [1, .3, .12, 0];
 
-  let units = [], cur = -1, dir = 1, onChange = () => {};
+  let units = [], cur = -1, dir = 1, layout = "track", onChange = () => {};
   const els = new Map();
   const widths = new Map();
+  const fitted = new Map();
   let metrics = null;
 
   function measureMetrics() {
@@ -588,8 +952,8 @@ const Memorize = (() => {
     return { W, H, inset, avail, baseFs, maxFs };
   }
 
-  // Where every visible unit should be right now.
-  function targets(g) {
+  /* ---- horizontal track ---- */
+  function trackTargets(g) {
     const want = new Map();
     if (cur < 0) return want;
     const u = units[cur];
@@ -608,6 +972,7 @@ const Memorize = (() => {
       const w = width(units[i].text) * tfs;
       let gap = k === 1 ? 0.30 * tfs + 0.10 * fs : 0.30 * tfs;
       if (units[i].para !== units[i + 1].para) gap += 0.9 * tfs; // a breath between paragraphs
+      else if (units[i].line !== units[i + 1].line) gap += 0.45 * tfs; // and a smaller one between verses
       edge -= gap;
       const x = edge - w;
       edge = x;
@@ -616,9 +981,64 @@ const Memorize = (() => {
     return want;
   }
 
+  /* ---- verse and stanza blocks ---- */
+  function fill(el, u) {
+    el.textContent = "";
+    if (layout === "stanza") {
+      for (const v of u.text.split("\n")) { const d = document.createElement("div"); d.className = "v"; d.textContent = v; el.append(d); }
+    } else el.textContent = u.text.replace(/\n/g, " ");
+  }
+  // Largest font size at which the block fits the stage (verses wrap if they must;
+  // a word is never broken). Returns the size and the block's box at that size.
+  function fit(u, g) {
+    const maxH = g.H * (layout === "stanza" ? 0.84 : 0.56);
+    const key = layout + "|" + Math.round(g.avail) + "|" + Math.round(maxH) + "|" + u.text;
+    let f = fitted.get(key);
+    if (f) return f;
+    bmeter.className = "b bmeasure " + layout;
+    fill(bmeter, u);
+    const at = fs => {
+      bmeter.style.fontSize = fs + "px";
+      if (layout === "stanza") {
+        bmeter.style.width = "max-content";
+        bmeter.style.width = Math.min(Math.ceil(bmeter.getBoundingClientRect().width) + 1, g.avail) + "px";
+      } else bmeter.style.width = g.avail + "px";
+      const w = bmeter.getBoundingClientRect().width, h = bmeter.getBoundingClientRect().height;
+      return { fs, w, h, ok: h <= maxH && bmeter.scrollWidth <= Math.ceil(w) + 1 };
+    };
+    let lo = 10, hi = Math.max(12, g.maxFs);
+    if (at(hi).ok) lo = hi;
+    else for (let k = 0; k < 14 && hi - lo > 0.5; k++) { const mid = (lo + hi) / 2; if (at(mid).ok) lo = mid; else hi = mid; }
+    const r = at(Math.floor(lo * 2) / 2);
+    f = { fs: r.fs, w: r.w, h: r.h };
+    fitted.set(key, f);
+    return f;
+  }
+  function blockTargets(g) {
+    const want = new Map();
+    if (cur < 0) return want;
+    const f = fit(units[cur], g);
+    const x = (g.W - f.w) / 2, y = (g.H - f.h) / 2;
+    want.set(cur, { x, y, s: 1, o: 1, fs: f.fs, w: f.w });
+    let top = y;
+    for (let k = 1; k <= 3; k++) {
+      const i = cur - k;
+      if (i < 0) break;
+      const p = fit(units[i], g);
+      const s = Math.min(0.5, (f.fs * 0.5) / p.fs);
+      let gap = 0.45 * p.fs * s;
+      if (layout === "line" && units[i].para !== units[i + 1].para) gap += 0.9 * p.fs * s; // stanza break
+      const ty = top - gap - p.h * s;
+      want.set(i, { x: (g.W - p.w * s) / 2, y: ty, s, o: BLOCK_TRAIL_OPACITY[k] ?? 0, fs: p.fs, w: p.w });
+      top = ty;
+    }
+    return want;
+  }
+
   function put(el, t, animate) {
     el._t = t;
     if (!animate) el.style.transition = "none";
+    if (t.fs) { el.style.fontSize = t.fs + "px"; el.style.width = t.w + "px"; }
     el.style.transform = `translate(${t.x.toFixed(2)}px, ${t.y.toFixed(2)}px) scale(${t.s.toFixed(5)})`;
     el.style.opacity = String(t.o);
     if (!animate) { void el.offsetWidth; el.style.transition = ""; }
@@ -630,26 +1050,37 @@ const Memorize = (() => {
     el.setAttribute("aria-hidden", "true");
     if (!animate) { el.remove(); els.delete(i); return; }
     const t = el._t || { x: 0, y: 0, s: 1, o: 0 };
-    const shift = i > cur ? Math.min(g.W * 0.1, 48) : 0;
+    const back = i > cur;
+    const shift = layout === "track" ? { x: back ? Math.min(g.W * 0.1, 48) : 0, y: 0 } : { x: 0, y: back ? 40 : 0 };
     el.classList.remove("enter");
     el.classList.add("exit");
-    put(el, { ...t, x: t.x + shift, o: 0 }, true);
-    el._rm = setTimeout(() => { if (els.get(i) === el) els.delete(i); el.remove(); }, 340);
+    put(el, { ...t, x: t.x + shift.x, y: t.y + shift.y, o: 0 }, true);
+    el._rm = setTimeout(() => { if (els.get(i) === el) els.delete(i); el.remove(); }, 360);
   }
 
   function render(animate = true) {
     if (!metrics || !stage.clientWidth || !stage.clientHeight) return;
     const g = geometry();
-    const want = targets(g);
-    // The fade sits just left of the current unit and never touches it.
-    // On wide layouts it also hides everything under the side arrows.
-    const left = want.has(cur) ? want.get(cur).x : g.W / 2;
-    const fadeB = Math.max(0, Math.min(g.inset + 44, left - 6));
-    const floor = g.inset > 40 ? g.inset - 12 : 0;
-    const fadeA = Math.min(fadeB, Math.max(floor, fadeB - 48));
+    const block = layout !== "track";
+    const want = block ? blockTargets(g) : trackTargets(g);
+    stage.classList.toggle("vertical", block);
     stage.classList.toggle("still", !animate);
-    stage.style.setProperty("--fade-a", fadeA.toFixed(1) + "px");
-    stage.style.setProperty("--fade-b", fadeB.toFixed(1) + "px");
+    if (block) {
+      // The fade sits above the current block and never touches it.
+      const top = want.has(cur) ? want.get(cur).y : g.H / 2;
+      const fadeB = Math.max(0, Math.min(56, top - 6));
+      stage.style.setProperty("--fade-a", "0px");
+      stage.style.setProperty("--fade-b", fadeB.toFixed(1) + "px");
+    } else {
+      // The fade sits just left of the current unit and never touches it.
+      // On wide layouts it also hides everything under the side arrows.
+      const left = want.has(cur) ? want.get(cur).x : g.W / 2;
+      const fadeB = Math.max(0, Math.min(g.inset + 44, left - 6));
+      const floor = g.inset > 40 ? g.inset - 12 : 0;
+      const fadeA = Math.min(fadeB, Math.max(floor, fadeB - 48));
+      stage.style.setProperty("--fade-a", fadeA.toFixed(1) + "px");
+      stage.style.setProperty("--fade-b", fadeB.toFixed(1) + "px");
+    }
 
     for (const [i, el] of els) if (!want.has(i)) drop(i, el, animate, g);
 
@@ -658,14 +1089,18 @@ const Memorize = (() => {
       if (el && el._leaving) { clearTimeout(el._rm); el._leaving = false; el.classList.remove("exit"); }
       if (!el) {
         el = document.createElement("div");
-        el.className = "u";
-        el.textContent = units[i].text;
-        if (i !== cur) el.setAttribute("aria-hidden", "true");
+        el.className = block ? "b " + layout : "u";
+        el.dataset.i = i;
+        if (block) fill(el, units[i]); else el.textContent = units[i].text;
         track.append(el);
         els.set(i, el);
-        // New arrivals start invisible; the newly revealed unit glides in from the right.
+        // New arrivals start invisible; the newly revealed unit glides in from the right
+        // (or rises from below, for verses and stanzas).
         const from = { ...t, o: 0 };
-        if (animate && i === cur && dir > 0) { from.x = t.x + Math.min(g.W * 0.1, 48); el.classList.add("enter"); }
+        if (animate && i === cur && dir > 0) {
+          if (block) from.y = t.y + 36; else from.x = t.x + Math.min(g.W * 0.1, 48);
+          el.classList.add("enter");
+        }
         put(el, from, false);
       }
       if (i !== cur) el.classList.remove("enter");
@@ -688,10 +1123,14 @@ const Memorize = (() => {
       const g = geometry();
       return (g.avail * 0.97) / (0.5 * g.baseFs);
     },
-    load(newUnits, index) { clear(); units = newUnits; cur = Math.max(-1, Math.min(index, units.length - 1)); render(false); },
+    load(newUnits, index, newLayout = "track") {
+      clear(); units = newUnits; layout = newLayout;
+      cur = Math.max(-1, Math.min(index, units.length - 1)); render(false);
+    },
     onChange(fn) { onChange = fn; },
     get index() { return cur; },
     get units() { return units; },
+    get layout() { return layout; },
     next() {
       if (cur >= units.length - 1) return false;
       cur++; dir = 1; render(true); onChange(); return true;
@@ -704,7 +1143,7 @@ const Memorize = (() => {
       dir = -1; cur = -1; render(true); onChange();
     },
     relayout() { render(false); },
-    remeasure() { widths.clear(); measureMetrics(); render(false); }
+    remeasure() { widths.clear(); fitted.clear(); measureMetrics(); render(false); }
   };
 })();
 
@@ -742,17 +1181,26 @@ function bindGestures(stage, onNext, onPrev) {
 }
 
 /* =====================================================================
-   6. APPLICATION: catalogue, contemplation view, modes, preferences
+   6. APPLICATION: catalogue, text view, modes, preferences, editor
    ===================================================================== */
 const App = (() => {
   const $ = id => document.getElementById(id);
-  const catalogue = $("catalogue"), view = $("contemplation");
+  const catalogue = $("catalogue"), view = $("contemplation"), editor = $("editor");
   const memPanel = $("memorize"), readPanel = $("read");
   const prevBtn = $("prevBtn"), nextBtn = $("nextBtn"), restartBtn = $("restartBtn"), hint = $("hint");
   const sheet = $("sheet");
-  let current = null, atoms = [], restartTimer = 0, wakeLock = null;
+  let current = null, atoms = [], restartTimer = 0, deleteTimer = 0, wakeLock = null;
 
-  const byId = id => CONTEMPLATIONS.find(c => c.id === id);
+  const byId = id => CONTEMPLATIONS.find(c => c.id === id) || Library.find(id);
+  const isOwn = c => !!c && !!Library.find(c.id);
+  const kindOf = c => (c && c.kind === "poem" ? "poem" : "prose");
+  const POEM_MODES = ["smart", "word", "line", "stanza"], PROSE_MODES = ["smart", "word"];
+  function groupingFor(c) {
+    const s = Store.get();
+    if (kindOf(c) === "poem") return POEM_MODES.includes(s.poemGrouping) ? s.poemGrouping : "line";
+    return PROSE_MODES.includes(s.grouping) ? s.grouping : "smart";
+  }
+  const layoutFor = g => (g === "line" || g === "stanza" ? g : "track");
 
   /* ---- segmented controls ---- */
   function setSeg(seg, value, animate = true) {
@@ -785,26 +1233,43 @@ const App = (() => {
   }
 
   /* ---- catalogue ---- */
+  const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
   function buildCatalogue() {
     const list = $("catList");
     list.textContent = "";
-    for (const c of CONTEMPLATIONS) {
+    const section = (label, note) => {
+      const li = document.createElement("li");
+      li.className = "cat-section";
+      const p = document.createElement("p"); p.textContent = label; li.append(p);
+      if (note) { const n = document.createElement("span"); n.className = "cat-note"; n.textContent = note; li.append(n); }
+      list.append(li);
+    };
+    const item = c => {
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.className = "cat-item";
+      b.dataset.id = c.id;
       const text = document.createElement("span");
       text.className = "cat-text";
-      if (c.group) { const g = document.createElement("span"); g.className = "cat-eyebrow"; g.textContent = c.group; text.append(g); }
+      const eyebrow = c.group || c.author || (isOwn(c) ? (kindOf(c) === "poem" ? "Poema" : "Texto") : "");
+      if (eyebrow) { const g = document.createElement("span"); g.className = "cat-eyebrow"; g.textContent = eyebrow; text.append(g); }
       const t = document.createElement("span"); t.className = "cat-title"; t.textContent = c.title;
       const ex = document.createElement("span"); ex.className = "cat-excerpt";
       ex.textContent = c.paragraphs[0].split(/\s+/).slice(0, 6).join(" ") + "…";
       text.append(t, ex);
       b.append(text);
-      b.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>');
+      b.insertAdjacentHTML("beforeend", CHEVRON);
       b.addEventListener("click", () => { open(c.id); pushLayer("c"); });
       li.append(b);
       list.append(li);
+    };
+    const mine = Library.all();
+    if (mine.length) {
+      section("Os meus textos", Library.status === "local" ? "Guardados só neste dispositivo" : "");
+      mine.forEach(item);
+      section("Biblioteca");
     }
+    CONTEMPLATIONS.forEach(item);
   }
 
   /* ---- views ---- */
@@ -812,6 +1277,7 @@ const App = (() => {
     releaseWake();
     current = null;
     view.hidden = true;
+    editor.hidden = true;
     catalogue.hidden = false;
     if (save) Store.set({ view: "catalogue" });
   }
@@ -824,8 +1290,10 @@ const App = (() => {
     $("cTitle").textContent = c.title;
     const art = $("readText");
     art.textContent = "";
+    art.classList.toggle("poem", kindOf(c) === "poem");
     for (const p of c.paragraphs) { const el = document.createElement("p"); el.textContent = p; art.append(el); }
     catalogue.hidden = true;
+    editor.hidden = true;
     view.hidden = false;
     if (save) Store.set({ view: "contemplation", currentId: id });
     setMode(Store.get().mode, false, false);
@@ -837,25 +1305,26 @@ const App = (() => {
   function buildUnits() {
     const s = Store.get();
     const through = s.through[current.id] ?? -1;
-    const limit = Memorize.groupLimit();
+    const grouping = groupingFor(current);
+    const limit = grouping === "smart" ? Memorize.groupLimit() : null;
     const fits = t => limit === null || Memorize.width(t) <= limit;
-    const units = TextModel.units(atoms, s.grouping, fits, through);
+    const units = TextModel.units(atoms, grouping, fits, through);
     let index = -1;
     for (let i = 0; i < units.length && units[i].a1 <= through; i++) index = i;
-    return { units, index };
+    return { units, index, layout: layoutFor(grouping) };
   }
   function loadUnits() {
-    const { units, index } = buildUnits();
-    Memorize.load(units, index);
+    const { units, index, layout } = buildUnits();
+    Memorize.load(units, index, layout);
     updateControls();
   }
   // After a rotation or resize, regroup only if the units actually change.
   function regroup() {
-    if (!current || memPanel.hidden) return;
-    const { units, index } = buildUnits();
+    if (!current || memPanel.hidden || view.hidden) return;
+    const { units, index, layout } = buildUnits();
     const sig = us => us.map(u => u.a1).join(",");
-    if (sig(units) === sig(Memorize.units)) { Memorize.relayout(); return; }
-    Memorize.load(units, index);
+    if (layout === Memorize.layout && sig(units) === sig(Memorize.units)) { Memorize.relayout(); return; }
+    Memorize.load(units, index, layout);
     updateControls();
   }
 
@@ -876,8 +1345,10 @@ const App = (() => {
     nextBtn.disabled = i >= n - 1;
     restartBtn.disabled = i < 0;
     if (i < 0) disarmRestart();
-    hint.textContent = i < 0 ? "Desliza para revelar a primeira palavra"
-      : i >= n - 1 ? "Fim da contemplação" : "";
+    const g = current ? groupingFor(current) : "smart";
+    const first = g === "line" ? "o primeiro verso" : g === "stanza" ? "a primeira estrofe" : "a primeira palavra";
+    const end = !isOwn(current) ? "Fim da contemplação" : kindOf(current) === "poem" ? "Fim do poema" : "Fim do texto";
+    hint.textContent = i < 0 ? "Desliza para revelar " + first : i >= n - 1 ? end : "";
   }
 
   function afterMove() {
@@ -911,20 +1382,29 @@ const App = (() => {
   function releaseWake() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
 
   /* ---- preferences sheet ---- */
-  function groupNote() {
-    $("groupNote").textContent = Store.get().grouping === "smart"
-      ? "Artigos e pequenas palavras de ligação aparecem com a palavra seguinte, como em “o óleo” ou “a nossa mente”."
-      : "Cada passo revela exatamente uma palavra.";
-  }
+  const NOTES = {
+    smart: "Artigos e pequenas palavras de ligação aparecem com a palavra seguinte, como em “o óleo” ou “a nossa mente”.",
+    word: "Cada passo revela exatamente uma palavra.",
+    line: "Cada passo revela um verso inteiro.",
+    stanza: "Cada passo revela uma estrofe inteira."
+  };
+  function groupNote() { if (current) $("groupNote").textContent = NOTES[groupingFor(current)]; }
   function openSheet() {
     if (closing) return;
     const s = Store.get();
     resetSheetStyles();
+    const inText = !!current && !view.hidden;
+    const poem = inText && kindOf(current) === "poem";
+    $("optReveal").hidden = !inText;
+    $("optText").hidden = !(inText && isOwn(current));
+    disarmDelete();
+    $("grpWord").textContent = poem ? "Palavra" : "Palavra a palavra";
+    $("grpLine").hidden = $("grpStanza").hidden = !poem;
     sheet.hidden = false;
-    setSeg($("groupSeg"), s.grouping, false);
+    if (inText) { setSeg($("groupSeg"), groupingFor(current), false); groupNote(); }
     setSeg($("themeSeg"), s.theme, false);
-    groupNote();
-    $(s.grouping === "smart" ? "grpSmart" : "grpWord").focus({ preventScroll: true });
+    const focus = sheet.querySelector(inText ? "#groupSeg button.on" : "#themeSeg button.on");
+    if (focus) focus.focus({ preventScroll: true });
   }
   /* Close by sliding down: from a tap outside, Escape, or a downward drag. */
   const panel = sheet.querySelector(".sheet-panel"), scrim = sheet.querySelector(".sheet-scrim");
@@ -935,6 +1415,7 @@ const App = (() => {
   }
   function closeSheet() {
     if (sheet.hidden || closing) return;
+    disarmDelete();
     if (still()) { sheet.hidden = true; resetSheetStyles(); return; }
     closing = true;
     panel.style.animation = scrim.style.animation = "none";
@@ -988,10 +1469,183 @@ const App = (() => {
     panel.addEventListener("click", e => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
 
+  /* ---- this text: edit or delete (own texts only) ---- */
+  function disarmDelete() {
+    clearTimeout(deleteTimer);
+    const b = $("deleteText");
+    b.classList.remove("armed"); b.textContent = "Apagar";
+  }
+  function onDelete() {
+    const b = $("deleteText");
+    if (!b.classList.contains("armed")) {
+      b.classList.add("armed"); b.textContent = "Apagar? Toca outra vez";
+      clearTimeout(deleteTimer); deleteTimer = setTimeout(disarmDelete, 3500);
+      return;
+    }
+    const id = current.id;
+    disarmDelete();
+    Library.remove(id);
+    const s = Store.get(); delete s.through[id]; Store.set({ view: "catalogue" });
+    buildCatalogue();
+    closeSheet();
+    if (layer() === "sheet") history.go(-2); else showCatalogue();
+  }
+
+  /* ---- editor: add a text from photographs or pasted text, or edit one ---- */
+  let ed = { mode: "new", id: null, step: "edChoose", abort: null }, draft = null, photoMax = 0;
+  const STEPS = ["edChoose", "edPasteStep", "edWorking", "edReview"];
+  function step(name) {
+    ed.step = name;
+    for (const s of STEPS) $(s).hidden = s !== name;
+    $("edBody").scrollTop = 0;
+  }
+  function edError(msg, where = "edChooseError") { $(where).textContent = msg || ""; }
+  function showEditor(editId = null) {
+    releaseWake();
+    catalogue.hidden = true; view.hidden = true; editor.hidden = false;
+    edError(""); edError("", "edPasteError"); edError("", "edSaveError");
+    if (editId) {
+      const t = Library.find(editId);
+      ed = { mode: "edit", id: editId, step: "edReview", abort: null };
+      $("edHeading").textContent = "Editar texto";
+      review({ title: t.title, author: t.author || "", kind: kindOf(t), text: TextModel.toEditable(t.paragraphs), doubts: [], how: "edit", photos: [] });
+    } else {
+      ed = { mode: "new", id: null, step: ed.mode === "new" ? ed.step : "edChoose", abort: null };
+      $("edHeading").textContent = "Novo texto";
+      if (draft) review(draft);
+      else step(ed.step === "edPasteStep" ? "edPasteStep" : "edChoose");
+    }
+    Importer.photoLimits().then(l => {
+      $("edPhotos").hidden = !l;
+      photoMax = l ? l.maxCount : 0;
+      if (l) $("edFile").accept = l.mediaTypes.join(",");
+      $("edChooseNote").hidden = !!l;
+    });
+  }
+  function leaveEditor() {
+    if (ed.abort) { ed.abort.abort(); ed.abort = null; }
+    if (ed.step === "edWorking") step(draft ? "edReview" : "edChoose");
+    editor.hidden = true;
+    if (ed.mode === "edit" && byId(ed.id)) open(ed.id, false); else showCatalogue();
+  }
+  function working(text) { $("edWorkingText").textContent = text; step("edWorking"); }
+  function review(r) {
+    if (ed.mode === "new") draft = r;
+    $("edTitle").value = r.title || "";
+    $("edText").value = r.text || "";
+    setSeg($("kindSeg"), r.kind, false);
+    helpText(r.kind);
+    const notes = [];
+    if (r.how === "photos") notes.push("Confere o texto com as fotografias antes de guardar.");
+    if (r.how === "claude") notes.push("Os versos e as estrofes foram organizados automaticamente, sem mudar nenhuma palavra. Confere-os.");
+    if (r.doubts && r.doubts.length) notes.push("Palavras a confirmar: " + r.doubts.join(", ") + ".");
+    $("edReviewNote").textContent = notes.join(" ");
+    $("edReviewNote").hidden = !notes.length;
+    const pv = $("edPhotosView");
+    pv.textContent = "";
+    for (const url of r.photos || []) { const img = document.createElement("img"); img.src = url; img.alt = "Fotografia do original"; pv.append(img); }
+    pv.hidden = !(r.photos || []).length;
+    $("edDiscard").hidden = ed.mode !== "new";
+    $("edLocal").hidden = Library.status !== "local";
+    step("edReview");
+  }
+  function helpText(kind) {
+    $("edHelp").textContent = kind === "poem"
+      ? "Cada linha é um verso. Uma linha em branco separa estrofes."
+      : "Uma linha em branco separa parágrafos.";
+  }
+  const FAIL = {
+    not_granted: "Para ler fotografias, a aplicação precisa da tua autorização para usar o Claude.",
+    sampling_disabled: "O Claude não está disponível nesta conta.",
+    rate_limited: "O Claude está ocupado ou atingiste o limite de utilização. Tenta daqui a pouco.",
+    session_expired: "Inicia sessão no Claude outra vez e tenta de novo.",
+    image_rejected: "Uma das fotografias não pôde ser lida. Tenta outra fotografia, mais nítida ou mais pequena.",
+    prompt_too_large: "São fotografias a mais de uma vez. Tenta com menos páginas.",
+  };
+  async function onPhotos(files) {
+    if (!files.length) return;
+    const list = [...files].slice(0, photoMax || files.length);
+    edError("");
+    const ac = new AbortController(); ed.abort = ac;
+    working(list.length > 1 ? `A ler ${list.length} fotografias…` : "A ler a fotografia…");
+    try {
+      const r = await Importer.fromPhotos(list, ac.signal);
+      if (ac.signal.aborted) return;
+      r.photos = list.map(f => URL.createObjectURL(f));
+      review(r);
+    } catch (e) {
+      if (ac.signal.aborted || (e && e.code === "cancelled")) return;
+      step("edChoose");
+      edError(FAIL[e && e.code] || "Não foi possível ler as fotografias. Tenta outra vez, com fotografias mais nítidas.");
+    } finally { if (ed.abort === ac) ed.abort = null; }
+  }
+  async function onPasteGo() {
+    const raw = $("edPasteArea").value;
+    if (!raw.trim()) { edError("Cola primeiro o texto no campo acima.", "edPasteError"); return; }
+    edError("", "edPasteError");
+    const ac = new AbortController(); ed.abort = ac;
+    if (await Importer.available()) working("A organizar versos e estrofes…");
+    try {
+      const r = await Importer.fromPaste(raw, ac.signal);
+      if (ac.signal.aborted) return;
+      review(r);
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      review(Importer.local(raw));
+    } finally { if (ed.abort === ac) ed.abort = null; }
+  }
+  function onCancelWork() {
+    if (ed.abort) { ed.abort.abort(); ed.abort = null; }
+    step($("edPasteArea").value.trim() ? "edPasteStep" : "edChoose");
+  }
+  function onSave() {
+    const kind = $("kindSeg").querySelector("button.on").dataset.value;
+    const paragraphs = TextModel.fromEditable($("edText").value, kind);
+    if (!paragraphs.length) { edError("O texto está vazio.", "edSaveError"); return; }
+    const title = $("edTitle").value.trim() || paragraphs[0].split(/\s+/).slice(0, 5).join(" ") + "…";
+    edError("", "edSaveError");
+    if (ed.mode === "edit") {
+      const old = Library.find(ed.id);
+      const changed = JSON.stringify(old.paragraphs) !== JSON.stringify(paragraphs) || kindOf(old) !== kind;
+      Library.save({ ...old, title, kind, paragraphs });
+      if (changed) Store.setThrough(ed.id, -1);
+      buildCatalogue();
+      if (layer() === "ed") history.back();
+      else { editor.hidden = true; open(ed.id); }
+      return;
+    }
+    const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const author = draft && draft.author ? draft.author : "";
+    Library.save({ id, title, author, kind, paragraphs, createdAt: Date.now() });
+    draft = null; $("edPasteArea").value = ""; ed.step = "edChoose";
+    buildCatalogue();
+    Store.setThrough(id, -1);
+    setLayer("c");
+    open(id);
+  }
+  function bindEditor() {
+    $("edBack").addEventListener("click", () => { if (layer() === "ed") history.back(); else leaveEditor(); });
+    $("edPhotos").addEventListener("click", () => $("edFile").click());
+    $("edFile").addEventListener("change", e => { const f = e.target.files; onPhotos(f ? [...f] : []); e.target.value = ""; });
+    $("edPaste").addEventListener("click", () => { step("edPasteStep"); $("edPasteArea").focus(); });
+    $("edPasteGo").addEventListener("click", onPasteGo);
+    $("edCancel").addEventListener("click", onCancelWork);
+    $("edSave").addEventListener("click", onSave);
+    $("edDiscard").addEventListener("click", () => { draft = null; $("edPasteArea").value = ""; edError(""); step("edChoose"); });
+    $("kindSeg").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      setSeg($("kindSeg"), b.dataset.value); helpText(b.dataset.value);
+      if (draft && ed.mode === "new") draft.kind = b.dataset.value;
+    });
+    $("edTitle").addEventListener("input", () => { if (draft && ed.mode === "new") draft.title = $("edTitle").value; });
+    $("edText").addEventListener("input", () => { if (draft && ed.mode === "new") draft.text = $("edText").value; });
+  }
+
   /* ---- system Back button (Android, browser) ----
-     One history entry per layer: catalogue ("cat") → contemplation ("c") → preferences ("sheet").
-     Back steps down one layer. The on-screen ‹, tapping outside the sheet, Escape and dragging the
-     sheet down all go through history too, so every way of going back behaves the same. */
+     One history entry per layer: catalogue ("cat") → text ("c") → preferences ("sheet"),
+     and catalogue → editor ("ed"). Back steps down one layer. The on-screen ‹, tapping
+     outside the sheet, Escape and dragging the sheet down go through history too, so
+     every way of going back behaves the same. */
   const layer = () => (history.state && history.state.ctp) || "cat";
   function pushLayer(v) { try { history.pushState({ ctp: v }, ""); } catch (e) {} }
   function setLayer(v) { try { history.replaceState({ ctp: v }, ""); } catch (e) {} }
@@ -1013,6 +1667,8 @@ const App = (() => {
   function onPopState() {
     const v = layer();
     if (!sheet.hidden && v !== "sheet") closeSheet();
+    if (!editor.hidden && v !== "ed") { leaveEditor(); if (v === "cat" && !view.hidden) showCatalogue(); return; }
+    if (v === "ed" && editor.hidden) { showEditor(); return; }
     if (v === "cat" && !view.hidden) showCatalogue();
     else if (v === "c" && view.hidden && byId(Store.get().currentId)) open(Store.get().currentId);
   }
@@ -1020,6 +1676,7 @@ const App = (() => {
   function applyRemote() {
     const s = Store.get();
     applyTheme();
+    if (!editor.hidden) return;
     if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
     else showCatalogue(false);
     syncLayers();
@@ -1030,8 +1687,10 @@ const App = (() => {
     buildCatalogue();
     Memorize.init();
     Memorize.onChange(afterMove);
+    bindEditor();
 
     $("backBtn").addEventListener("click", goBack);
+    $("addBtn").addEventListener("click", () => { showEditor(); pushLayer("ed"); });
     document.querySelectorAll("[data-open-settings]").forEach(b => b.addEventListener("click", () => {
       if (!sheet.hidden || closing) return;
       openSheet(); pushLayer("sheet");
@@ -1044,12 +1703,12 @@ const App = (() => {
       const b = e.target.closest("button"); if (b) setMode(b.dataset.value);
     });
     $("groupSeg").addEventListener("click", e => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (Store.get().grouping === b.dataset.value) return;
-      Store.set({ grouping: b.dataset.value });
+      const b = e.target.closest("button"); if (!b || !current) return;
+      if (groupingFor(current) === b.dataset.value) return;
+      Store.set(kindOf(current) === "poem" ? { poemGrouping: b.dataset.value } : { grouping: b.dataset.value });
       setSeg($("groupSeg"), b.dataset.value);
       groupNote();
-      if (current) loadUnits();
+      loadUnits();
     });
     $("themeSeg").addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -1057,6 +1716,13 @@ const App = (() => {
       setSeg($("themeSeg"), b.dataset.value);
       applyTheme();
     });
+    $("editText").addEventListener("click", () => {
+      if (!current || !isOwn(current)) return;
+      closeSheet();
+      if (layer() === "sheet") setLayer("ed"); else pushLayer("ed");
+      showEditor(current.id);
+    });
+    $("deleteText").addEventListener("click", onDelete);
 
     prevBtn.addEventListener("click", prev);
     nextBtn.addEventListener("click", next);
@@ -1084,8 +1750,14 @@ const App = (() => {
     else showCatalogue(false);
     syncLayers();
 
+    Library.onChange(() => {
+      buildCatalogue();
+      if (current && !byId(current.id)) showCatalogue();
+      if (!editor.hidden) $("edLocal").hidden = Library.status !== "local";
+    });
     Store.onRemote(applyRemote);
     Store.connect();
+    Library.connect();
   }
 
   return { init };

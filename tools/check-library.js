@@ -1,0 +1,169 @@
+// The reader's own texts: adding (paste, photographs), the review step, verse and
+// stanza modes, editing, deleting, persistence and sync. Runs three viewers:
+//   A. no Claude viewer at all (a plain browser): paste only, saved locally
+//   B. signed-in owner: Claude reads photographs and structures pastes; texts sync
+//   C. a visitor who may only view: Claude works, but texts stay on the device
+// Claude and the store are stand-ins (tools/lib.js mockClaude); what is tested is
+// the app's behaviour around them, including refusing a structure that changed words.
+const zlib = require('zlib');
+const { launch, openPage, POEM_TEXT, check, finish } = require('./lib');
+
+// A tiny valid PNG to "photograph".
+function png() {
+  const crc = b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const v of b) x = t[(x ^ v) & 0xff] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(8, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc(8 * 25, 0xcc); for (let r = 0; r < 8; r++) raw[r * 25] = 0;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const STANZAS = POEM_TEXT.split(/\n\s*\n/).map(s => s.split('\n'));
+const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind: 'poem', stanzas: STANZAS, doubts: ['lêem'] };
+
+(async () => {
+  const browser = await launch();
+  const vis = (p, id) => p.evaluate(id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; }, id);
+  const txt = (p, id) => p.evaluate(id => document.getElementById(id).textContent, id);
+  const cur = p => p.evaluate(() => Memorize.index >= 0 ? Memorize.units[Memorize.index].text : null);
+  const back = async p => { await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(400); };
+
+  /* ---------- A. a plain browser ---------- */
+  {
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true });
+    await p.tap('#addBtn'); await p.waitForTimeout(300);
+    check(await vis(p, 'editor') && await vis(p, 'edChoose'), 'A: + opens the editor at the choice step');
+    check(!(await vis(p, 'edPhotos')) && await vis(p, 'edChooseNote'), 'A: without Claude, the photo option is hidden and the reason is shown');
+    await p.tap('#edPaste'); await p.waitForTimeout(200);
+    check(await vis(p, 'edPasteStep') && await p.evaluate(() => document.activeElement.id) === 'edPasteArea', 'A: "Colar texto" opens the paste box, focused');
+    await p.tap('#edPasteGo'); await p.waitForTimeout(150);
+    check((await txt(p, 'edPasteError')).length > 0, 'A: continuing with an empty box explains what to do');
+    await p.fill('#edPasteArea', POEM_TEXT);
+    await p.tap('#edPasteGo'); await p.waitForTimeout(300);
+    check(await vis(p, 'edReview'), 'A: continuing goes straight to the review (no Claude needed)');
+    check(await p.inputValue('#edText') === POEM_TEXT, 'A: the review holds the pasted text exactly');
+    check(await p.evaluate(() => document.querySelector('#kindSeg button.on').dataset.value) === 'poem', 'A: the text is recognised as a poem');
+    check(await vis(p, 'edLocal'), 'A: the review says the text stays on this device');
+    await p.fill('#edTitle', 'Autopsicografia');
+    await p.tap('#edSave'); await p.waitForTimeout(400);
+    check(await vis(p, 'contemplation') && await txt(p, 'cTitle') === 'Autopsicografia', 'A: saving opens the new poem');
+    check(await p.evaluate(() => Memorize.layout) === 'line', 'A: a poem opens verse by verse');
+    check(/primeiro verso/.test(await txt(p, 'hint')), 'A: the hint promises a verse');
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(350);
+    check(await cur(p) === STANZAS[0][0], 'A: the first step reveals exactly the first verse');
+    check(!(await p.evaluate(v => document.getElementById('track').textContent.includes(v), STANZAS[0][1])), 'A: the next verse is not in the page');
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(350);
+    await p.reload(); await p.waitForTimeout(400);
+    check(await txt(p, 'cTitle') === 'Autopsicografia' && await cur(p) === STANZAS[0][1], 'A: after a reload the poem reopens at the same verse');
+    await p.tap('#modeRead'); await p.waitForTimeout(250);
+    check(await p.evaluate(() => document.querySelector('#readText p').innerText.split('\n').length) === 4, 'A: reading mode keeps the verses on their own lines');
+    await p.tap('#modeMem'); await p.waitForTimeout(250);
+    await p.tap('#settingsBtn'); await p.waitForTimeout(350);
+    check(await vis(p, 'grpLine') && await vis(p, 'grpStanza') && await vis(p, 'optText'), 'A: a poem offers Verso and Estrofe, and Editar / Apagar');
+    await p.tap('#grpStanza'); await p.waitForTimeout(250);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(350);
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(350);
+    check(await cur(p) === STANZAS[0].slice(2).join('\n'), 'A: switching to stanzas continues with the rest of the stanza, uncovering nothing early');
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(350);
+    check(await cur(p) === STANZAS[1].join('\n'), 'A: then a whole stanza per step');
+    // Edit
+    await p.tap('#settingsBtn'); await p.waitForTimeout(350);
+    await p.tap('#editText'); await p.waitForTimeout(400);
+    check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT && !(await vis(p, 'edDiscard')), 'A: Editar opens the review with the saved text');
+    await p.fill('#edTitle', 'Autopsicografia (Pessoa)');
+    await p.tap('#edSave'); await p.waitForTimeout(450);
+    check(await vis(p, 'contemplation') && await txt(p, 'cTitle') === 'Autopsicografia (Pessoa)', 'A: saving an edit returns to the poem with the change');
+    check(await cur(p) === STANZAS[1].join('\n'), 'A: a title-only edit keeps the place in the poem');
+    await back(p);
+    check(await vis(p, 'catalogue'), 'A: Back after an edit goes to the catalogue (no stale editor layer)');
+    check(/Guardados só neste dispositivo/.test(await txt(p, 'catList')), 'A: the catalogue says own texts are only on this device');
+    // Delete
+    await p.tap('.cat-item >> nth=0'); await p.waitForTimeout(300);
+    await p.tap('#settingsBtn'); await p.waitForTimeout(350);
+    await p.tap('#deleteText'); await p.waitForTimeout(150);
+    check(await vis(p, 'sheet') && /Toca outra vez/.test(await txt(p, 'deleteText')), 'A: the first tap on Apagar only asks');
+    await p.tap('#deleteText'); await p.waitForTimeout(600);
+    check(await vis(p, 'catalogue') && !(await txt(p, 'catList')).includes('Autopsicografia'), 'A: the second tap deletes and returns to the catalogue');
+    check(await p.evaluate(() => !history.state || history.state.ctp === 'cat'), 'A: after deleting, history is back at the catalogue layer (Back will not reopen the deleted text)');
+    await p.reload(); await p.waitForTimeout(300);
+    check(!(await txt(p, 'catList')).includes('Autopsicografia'), 'A: the deletion persists');
+    check(errors.length === 0, 'A: no page errors ' + errors.join('; '));
+  }
+
+  /* ---------- B. signed-in owner: Claude and sync ---------- */
+  {
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: PHOTO_RESULT, paste: 'structure', delayMs: 400 }, db: { writable: true } } });
+    await p.waitForTimeout(300);
+    await p.tap('#addBtn'); await p.waitForTimeout(400);
+    check(await vis(p, 'edPhotos') && !(await vis(p, 'edChooseNote')), 'B: with Claude, the photo option is offered');
+    await p.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }, { name: 'p2.png', mimeType: 'image/png', buffer: png() }]);
+    await p.waitForTimeout(150);
+    check(await vis(p, 'edWorking') && /2 fotografias/.test(await txt(p, 'edWorkingText')), 'B: reading photos shows progress');
+    await p.waitForTimeout(700);
+    const call = await p.evaluate(() => window.__lastSample);
+    check(call.images === 2 && call.tier === 'complex', 'B: both photos go to Claude, in order, on the careful model tier');
+    check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT && await p.inputValue('#edTitle') === 'Autopsicografia', 'B: the transcription arrives in the review, with its title');
+    check(/fotografias/.test(await txt(p, 'edReviewNote')) && /lêem/.test(await txt(p, 'edReviewNote')), 'B: the review asks to check against the photos and lists doubtful words');
+    check(await p.evaluate(() => document.querySelectorAll('#edPhotosView img').length) === 2, 'B: the photos are shown beside the text for checking');
+    check(!(await vis(p, 'edLocal')), 'B: no "only on this device" note when texts sync');
+    await p.tap('#edSave'); await p.waitForTimeout(500);
+    const stored = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('__mockdb') || '{}')).filter(k => k.includes('/library/texts/')).length);
+    check(stored === 1, 'B: the saved text is in the private store (syncs to other devices)');
+    check(!/Guardados só neste dispositivo/.test(await txt(p, 'catList')), 'B: the catalogue does not claim local-only');
+    // Paste a damaged poem (every verse separated by a blank line): Claude rebuilds stanzas.
+    await back(p);
+    await p.tap('#addBtn'); await p.waitForTimeout(300);
+    await p.tap('#edPaste'); await p.fill('#edPasteArea', POEM_TEXT.replace(/\n+/g, '\n\n'));
+    await p.tap('#edPasteGo'); await p.waitForTimeout(100);
+    check(await vis(p, 'edWorking'), 'B: structuring a paste shows progress');
+    await p.waitForTimeout(700);
+    check(await p.inputValue('#edText') === POEM_TEXT && /automaticamente/.test(await txt(p, 'edReviewNote')), 'B: a double-spaced paste is rebuilt into its stanzas, and the review says so');
+    await p.tap('#edDiscard'); await p.waitForTimeout(200);
+    check(await vis(p, 'edChoose'), 'B: "Começar de novo" discards the draft');
+    errors.length && check(false, 'B: page errors ' + errors.join('; '));
+    // Claude changes a word: the structure must be refused and the paste kept verbatim.
+    const { page: q, errors: e2 } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: PHOTO_RESULT, paste: 'alter', delayMs: 100 }, db: { writable: true } } });
+    await q.waitForTimeout(300);
+    await q.tap('#addBtn'); await q.waitForTimeout(300); await q.tap('#edPaste');
+    await q.fill('#edPasteArea', POEM_TEXT);
+    await q.tap('#edPasteGo'); await q.waitForTimeout(500);
+    check(await q.inputValue('#edText') === POEM_TEXT && !/automaticamente/.test(await q.evaluate(() => document.getElementById('edReviewNote').textContent)),
+      'B: if Claude alters any word, its version is refused and the pasted text is kept exactly');
+    // Cancel while working keeps the paste.
+    const { page: r, errors: e3 } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: { error: 'not_granted' }, paste: 'structure', delayMs: 3000 }, db: { writable: true } } });
+    await r.waitForTimeout(300);
+    await r.tap('#addBtn'); await r.waitForTimeout(300); await r.tap('#edPaste');
+    await r.fill('#edPasteArea', POEM_TEXT); await r.tap('#edPasteGo'); await r.waitForTimeout(150);
+    await r.tap('#edCancel'); await r.waitForTimeout(200);
+    check(await vis(r, 'edPasteStep') && await r.inputValue('#edPasteArea') === POEM_TEXT, 'B: Cancelar stops Claude and keeps the pasted text');
+    await r.tap('#edBack'); await r.waitForTimeout(300);
+    await r.tap('#addBtn'); await r.waitForTimeout(300);
+    check(await vis(r, 'edPasteStep') && await r.inputValue('#edPasteArea') === POEM_TEXT, 'B: leaving and coming back keeps the paste in progress');
+    await r.tap('#edBack'); await r.waitForTimeout(300);
+    await r.tap('#addBtn'); await r.waitForTimeout(300);
+    await r.evaluate(() => document.getElementById('edPasteArea').value = '');
+    await r.goBack(); await r.waitForTimeout(300); await r.tap('#addBtn'); await r.waitForTimeout(300);
+    await r.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
+    await r.waitForTimeout(3300);
+    check(await vis(r, 'edChoose') && /autorização/.test(await txt(r, 'edChooseError')), 'B: if Claude is not allowed, the choice step explains why');
+    check(e2.length + e3.length === 0, 'B: no page errors ' + e2.concat(e3).join('; '));
+  }
+
+  /* ---------- C. a visitor who may only view ---------- */
+  {
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: PHOTO_RESULT, paste: 'structure', delayMs: 50 }, db: { writable: false } } });
+    await p.waitForTimeout(300);
+    await p.tap('#addBtn'); await p.waitForTimeout(300); await p.tap('#edPaste');
+    await p.fill('#edPasteArea', POEM_TEXT); await p.tap('#edPasteGo'); await p.waitForTimeout(400);
+    check(await vis(p, 'edLocal'), 'C: a view-only visitor is told the text stays on this device');
+    await p.tap('#edSave'); await p.waitForTimeout(400);
+    await p.reload(); await p.waitForTimeout(400);
+    check(await txt(p, 'cTitle') !== '' && await vis(p, 'contemplation'), 'C: the visitor\'s poem is kept in this browser across reloads');
+    check(errors.length === 0, 'C: no page errors ' + errors.join('; '));
+  }
+
+  await browser.close();
+  finish();
+})();

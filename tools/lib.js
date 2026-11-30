@@ -30,11 +30,73 @@ async function launch() {
   return chromium.launch();
 }
 
+// The test poem (Fernando Pessoa, "Autopsicografia", public domain) as an own text.
+const POEM_TEXT = fs.readFileSync(path.join(__dirname, 'fixtures', 'autopsicografia.txt'), 'utf8').trim();
+const POEM = {
+  id: 'tpoem', title: 'Autopsicografia', author: 'Fernando Pessoa', kind: 'poem', createdAt: 1, updatedAt: 1,
+  paragraphs: POEM_TEXT.split(/\n\s*\n/).map(s => s.trim()),
+};
+
+// A stand-in for the claude.ai viewer (window.claude), injected before the page runs.
+//   sample: false | { photos: result | {error: code}, paste: 'structure' | 'alter' | {error}, delayMs }
+//   db:     false | { writable: true|false }   (an in-memory private store that survives reloads)
+function mockClaude({ sample = false, db = false } = {}) {
+  return ({ sample, db }) => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const reject = (code) => Promise.reject({ code, message: code });
+    const sampleFn = sample && Object.assign(async () => ({ text: '' }), {
+      limits: async () => ({ maxInputBytes: 1e6, images: { maxCount: 5, maxInputBytes: 8e6, mediaTypes: ['image/jpeg', 'image/png'] } }),
+      json: async (input, opts = {}) => {
+        window.__sampleCalls = (window.__sampleCalls || 0) + 1;
+        window.__lastSample = { input: String(input), images: opts.images ? opts.images.length : 0, tier: opts.modelTier };
+        await new Promise((res, rej) => {
+          const t = setTimeout(res, sample.delayMs || 50);
+          if (opts.signal) opts.signal.addEventListener('abort', () => { clearTimeout(t); rej({ code: 'cancelled' }); });
+        });
+        if (opts.images) return sample.photos && sample.photos.error ? reject(sample.photos.error) : sample.photos;
+        if (sample.paste && sample.paste.error) return reject(sample.paste.error);
+        // 'structure': rebuild stanzas from the pasted text exactly; 'alter': also change a word.
+        const raw = String(input).split('The text:\n')[1] || '';
+        const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+        const stanzas = []; for (let k = 0; k < lines.length; k += 4) stanzas.push(lines.slice(k, k + 4));
+        if (sample.paste === 'alter') stanzas[0][0] = stanzas[0][0].replace(/\S+$/, 'mudado');
+        return { title: '', kind: 'poem', stanzas };
+      },
+    });
+    const KEY = '__mockdb';
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+    const store = (o) => localStorage.setItem(KEY, JSON.stringify(o));
+    const docRef = (path) => ({
+      path,
+      get: async () => { const o = load(); return { id: path.split('/').pop(), exists: path in o, data: () => o[path] }; },
+      set: async (data) => { if (!db.writable) return reject('invalid_argument'); const o = load(); o[path] = data; store(o); },
+      collection: (name) => colRef(path + '/' + name),
+    });
+    const colRef = (path) => ({
+      path,
+      doc: (id) => docRef(path + '/' + id),
+      get: async () => {
+        const o = load();
+        const docs = Object.keys(o).filter(k => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/'))
+          .map(k => ({ id: k.split('/').pop(), exists: true, data: () => o[k] }));
+        return { docs, size: docs.length, empty: !docs.length };
+      },
+    });
+    const dbApi = db && { doc: docRef, collection: colRef };
+    const user = db && { id: async () => 'u_test', isOwner: async () => !!db.writable, canEdit: async () => !!db.writable, can: async () => !!db.writable };
+    window.claude = { use: async (name) => (name === 'sample' ? sampleFn || null : name === 'db' ? dbApi || null : name === 'user' ? user || null : null) };
+  };
+}
+
 // Open the preview at a size, collect page errors, optionally open the first contemplation.
-async function openPage(browser, { width = 390, height = 760, scheme = 'light', touch = false, open = true } = {}) {
+//   seed: own texts placed in this browser's storage before load (e.g. [POEM])
+//   mock: options for mockClaude, or null for no viewer at all
+async function openPage(browser, { width = 390, height = 760, scheme = 'light', touch = false, open = true, seed = null, mock = null } = {}) {
   const ctx = await browser.newContext({
     viewport: { width, height }, colorScheme: scheme, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1,
   });
+  if (seed) await ctx.addInitScript(texts => { if (!localStorage.getItem('contemplacoes.texts.v1')) localStorage.setItem('contemplacoes.texts.v1', JSON.stringify(texts)); }, seed);
+  if (mock) await ctx.addInitScript(mockClaude(mock), mock);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -54,4 +116,4 @@ function finish() {
   console.log('\nAll checks passed');
 }
 
-module.exports = { ROOT, PAGE, OUT, buildPreview, launch, openPage, check, finish };
+module.exports = { ROOT, PAGE, OUT, POEM, POEM_TEXT, buildPreview, launch, openPage, mockClaude, check, finish };
