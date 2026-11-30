@@ -18,7 +18,8 @@ and UX reviewer. Screenshots only count once you have looked at them and judged 
      end-of-text, two-tap restart, persistence.
    - `check:geometry`: every unit at 12 sizes (320×568 … 1280×800, portrait and landscape), both modes. Fails on
      clipping or overlap with arrows, restart, toggle or title. Prints the min and max font size. Keep the
-     **smallest unit ≥ ~44px on a 360px phone**.
+     **smallest grouped unit ≥ ~44px on a 360px phone**. A single long word can't be split and may go lower
+     (e.g. "permanentemente" is 35px at 360px). That's acceptable as long as it fills the width cleanly.
 2. **Screenshots:** `npm run shots` (env: `SIZES`, `STEPS`, `SCHEME=light|dark`, `FRAMES=1` for mid-transition
    frames). Read `out/shots/sheet-*.png`.
 3. **Judge**, at minimum:
@@ -36,7 +37,7 @@ and UX reviewer. Screenshots only count once you have looked at them and judged 
 
 ## Known-good reference values (2026-11, Inter locally)
 
-- 360×640: units 44–106px. 390×760: 48–116px. 844×390: 68–140px. 1280×800: 103–184px.
+- 360×640: units 44–106px (35px for the single word "permanentemente"). 390×760: 48–116px. 844×390: 68–140px. 1280×800: 103–184px.
 - Interaction suite: all PASS. Geometry: no collisions anywhere.
 
 ## Tips

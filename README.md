@@ -22,6 +22,7 @@ fade. It is the digital version of covering a book with your hand and uncovering
 | Title | Source |
 |---|---|
 | Os perigos dos renascimentos inferiores | `sources/perigos-renascimentos-inferiores/` |
+| Meditação sobre buscar refúgio | `sources/buscar-refugio/` |
 
 ## Working on it
 

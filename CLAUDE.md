@@ -76,8 +76,9 @@ Environment notes:
 - Locally the font stack falls through to **Inter** (installed in the container), which approximates Roboto/SF on
   phones. On phones, Android uses Roboto and iOS uses SF.
 - The published URL is private unless the owner shared it publicly, and the `db`/`user` sync only runs inside
-  claude.ai's viewer, so tests run on the local preview (`out/preview.html`, built by `tools/lib.js`). If the owner
-  made the link public, you can also try opening it in Playwright.
+  claude.ai's viewer, so tests run on the local preview (`out/preview.html`, built by `tools/lib.js`). The link is
+  public (since 2026-11-30), but claude.ai serves headless browsers a bot-check page ("Just a moment…"), so
+  Playwright cannot load the live artifact. Don't try to get around it; test locally.
 - ImageMagick `montage` is available for contact sheets.
 
 ## Repo map
