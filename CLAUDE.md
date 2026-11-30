@@ -64,7 +64,7 @@ Consequences:
 Use the project skill **`visual-qa`**. Short version:
 
 ```bash
-npm run check          # text integrity + 26 interaction checks + per-unit geometry at 12 sizes
+npm run check          # text integrity + 33 interaction checks + per-unit geometry at 12 sizes
 npm run shots          # out/shots/*.png and contact sheets out/shots/sheet-*.png
 ```
 

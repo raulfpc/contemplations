@@ -67,6 +67,10 @@ an unobtrusive companion to a meditation practice.
 - **Restart:** the first tap turns ↺ into a "Recomeçar?" pill for 3.2s, and a second tap restarts. This protects
   against a stray thumb.
 - **Screen wake lock:** requested while memorizing; rejection is tolerated.
+- **Preferences sheet:** drag it down to close: past 30% of its height (at most 120px), or with a quick flick
+  (> 0.45 px/ms over the last move). Shorter or slower drags spring back, and upward drags meet a small
+  elastic stop. A drag that starts on a button never presses it. Tapping outside and Escape use the same
+  slide-down close. Added 2026-11-30 after the owner found swipes on the sheet did nothing.
 
 ## Persistence (`Store`)
 

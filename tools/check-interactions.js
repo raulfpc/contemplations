@@ -78,6 +78,40 @@ const { launch, openPage, check, finish } = require('./lib');
   s = await st();
   check(s.a1 === revealed && !(await hiddenLeak()), 'switch back to grouped never reveals a hidden word');
 
+  // Preferences sheet: drag down to dismiss, small drags spring back, drags never press buttons.
+  const sheetOpen = () => p.evaluate(() => !document.getElementById('sheet').hidden);
+  const grouping = () => p.evaluate(() => JSON.parse(localStorage.getItem('contemplacoes.v1')).grouping);
+  async function drag(x, y, dy, ms = 200, steps = 10) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let k = 1; k <= steps; k++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + dy * k / steps }] });
+      await p.waitForTimeout(ms / steps);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  const grip = async () => { const b = await p.locator('.sheet-panel').boundingBox(); return { x: b.x + b.width / 2, y: b.y + 30, h: b.height }; };
+  await p.click('#settingsBtn'); await p.waitForTimeout(350);
+  let g0 = await grip();
+  await drag(g0.x, g0.y, 30, 400); await p.waitForTimeout(400);
+  check(await sheetOpen() && Math.abs((await grip()).y - g0.y) < 2, 'small slow drag down springs the sheet back');
+  await drag(g0.x, g0.y, -120, 300); await p.waitForTimeout(400);
+  check(await sheetOpen() && Math.abs((await grip()).y - g0.y) < 2, 'drag up does not close and springs back');
+  const gBefore = await grouping();
+  const wordBtn = await p.locator('#grpWord').boundingBox();
+  await drag(wordBtn.x + 20, wordBtn.y + 20, 25, 500); await p.waitForTimeout(400);
+  check(await grouping() === gBefore, 'a drag starting on a button does not press it');
+  await drag(g0.x, g0.y, 200, 250); await p.waitForTimeout(400);
+  check(!(await sheetOpen()), 'dragging the sheet down closes it');
+  await p.click('#settingsBtn'); await p.waitForTimeout(350); g0 = await grip();
+  await drag(g0.x, g0.y, 80, 40, 4); await p.waitForTimeout(400);
+  check(!(await sheetOpen()), 'a quick downward flick closes it');
+  await p.click('#settingsBtn'); await p.waitForTimeout(350);
+  await p.click('.sheet-scrim', { position: { x: 20, y: 20 } }); await p.waitForTimeout(400);
+  check(!(await sheetOpen()), 'tapping outside still closes it');
+  await p.click('#settingsBtn'); await p.waitForTimeout(350);
+  check(await sheetOpen() && Math.abs((await grip()).y - g0.y) < 2, 'reopens in place after closing');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+
   // Rotation: walk to a unit whose landscape grouping is longer, then rotate.
   await p.click('#restartBtn'); await p.click('#restartBtn'); await p.waitForTimeout(300);
   for (let k = 0; k < 60; k++) { if ((await st()).text === 'a nossa') break; await p.keyboard.press('ArrowRight'); }
