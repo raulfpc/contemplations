@@ -51,6 +51,7 @@ and UX reviewer. Screenshots only count once you have looked at them and judged 
 ## Known-good reference values (2026-11, Inter locally)
 
 - 360×640: units 44–106px (35px for the single word "permanentemente"). 390×760: 48–116px. 844×390: 68–140px. 1280×800: 103–184px.
+- Verse (line) 42–63px, stanza 35px, sentence 24–48px on 360×640. The hint counts as an obstacle in the geometry check.
 - Interaction suite: all PASS. Geometry: no collisions anywhere.
 
 ## Tips

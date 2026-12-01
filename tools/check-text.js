@@ -21,7 +21,7 @@ const SIZES = [[360, 640], [390, 760], [844, 390], [1280, 800]];
         document.getElementById('memorize').hidden = false;
         const limit = Memorize.groupLimit();
         const fits = t => limit === null || Memorize.width(t) <= limit;
-        for (const mode of ['smart', 'word']) {
+        for (const mode of ['smart', 'word', 'sentence']) {
           const us = TextModel.units(atoms, mode, fits);
           const exact = c.paragraphs.every((p, i) =>
             us.filter(u => u.para === i).map(u => u.text).join(' ') === p.trim().replace(/\s+/g, ' '));
@@ -79,6 +79,15 @@ const SIZES = [[360, 640], [390, 760], [844, 390], [1280, 800]];
   check(r.breakAfter, 'switching to stanzas after 3 verses never uncovers the 4th');
   check(r.prose === JSON.stringify(['Uma linha que continua.', 'Outro parágrafo.']), 'prose: single line breaks are wrapping, blank lines separate paragraphs');
   check(r.local === 'poem', 'a pasted poem is recognised as a poem without Claude');
+  // Sentences in the built-in contemplations: each ends at . ? ! (quotes may follow) or a paragraph end.
+  const sen = await pp.evaluate(() => CONTEMPLATIONS.map(c => {
+    const as = TextModel.atoms(c), us = TextModel.units(as, 'sentence');
+    const ends = us.every((u, k) => /[.?!…]["”’»)\]]*\.?$/u.test(u.text) || k === us.length - 1 || as[u.a1 + 1].para !== as[u.a1].para);
+    return { id: c.id, n: us.length, ends, first: us[0].text, q: us.map(u => u.text).find(t => t.startsWith('Mantendo')) || '' };
+  }));
+  check(sen[0].n === 13 && sen[0].ends && sen[0].first.endsWith('não é produzida pelo corpo.'), `sentences: "${sen[0].id}" has 13, each ends at its full stop`);
+  check(sen[0].q.endsWith('onde estarei amanhã?'), 'sentences: a question inside quotation marks ends its sentence ("…amanhã?")');
+  check(sen[1].n === 2 && sen[1].ends, `sentences: "${sen[1].id}" has 2`);
   await pctx.close();
 
   await browser.close();

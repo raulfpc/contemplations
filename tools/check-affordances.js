@@ -13,6 +13,7 @@
 const { launch, openPage, buildPreview, POEM, POEM_TEXT, check, finish } = require('./lib');
 
 let page, cdp, ctx;
+const PAGE = { name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex') };
 const PREVIEW = buildPreview();
 // The same app with the catalogue repeated until it must scroll.
 const LONG = buildPreview(h => h.replace(/\n\];\n/, '\n];\nfor (const k of [1, 2, 3, 4, 5, 6]) CONTEMPLATIONS.push(...CONTEMPLATIONS.slice(0, 2).map(c => ({ ...c, id: c.id + "-" + k })));\n'), 'preview-long.html');
@@ -65,6 +66,7 @@ const STATES = {
   'sheet-from-contemplation': async () => { await fresh(); await tap('.cat-item'); await tap('#settingsBtn'); },
   'sheet-from-catalogue': async () => { await fresh(); await tap('.cat-head [data-open-settings]'); },
   'editor-choose': async () => { await fresh(); await tap('#addBtn'); },
+  'editor-pages': async () => { await fresh(); await tap('#addBtn'); await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
   'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
   'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
   'editor-review': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1600); },
@@ -168,8 +170,23 @@ const AFFORDANCES = [
       const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
       await tap('#edPhotos'); const fc = await chooser;
       await fc.setFiles({ name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex') });
-      await page.waitForTimeout(1900);
-      return fc.isMultiple() && await visible('edReview') && (await page.inputValue('#edText')) === 'Um verso'; } },
+      await page.waitForTimeout(300);
+      return fc.isMultiple() && await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 1; } },
+  { sel: '#edAddPage', does: 'opens the picker again and adds the next page', test: async () => {
+      await STATES['editor-pages']();
+      const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
+      await tap('#edAddPage'); const fc = await chooser; await fc.setFiles(PAGE); await page.waitForTimeout(300);
+      return (await ev(() => document.querySelectorAll('#edPages li').length)) === 3; } },
+  { sel: '.ed-remove', does: 'takes that page out', test: async () => {
+      await STATES['editor-pages'](); await tap('#edPages li:nth-child(1) .ed-remove');
+      return (await ev(() => document.querySelectorAll('#edPages li').length)) === 1; } },
+  { sel: '#edReadPages', does: 'sends all pages to Claude and opens the review', test: async () => {
+      await STATES['editor-pages'](); await tap('#edReadPages'); await page.waitForTimeout(1900);
+      return await visible('edReview') && (await ev(() => window.__lastSample.images)) === 2 && (await ev(() => document.querySelectorAll('#edPhotosView img').length)) === 2; } },
+  { sel: '#grpSentence', does: 'reveals prose sentence by sentence', test: async () => {
+      await STATES['sheet-from-contemplation'](); await tap('#grpSentence'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
+      return (await ev(() => Memorize.layout)) === 'sentence' && (await ev(() => Memorize.units[Memorize.index].text.endsWith('pelo corpo.'))); } },
   { sel: '#edPaste', does: 'opens the paste box', test: async () => {
       await STATES['editor-choose'](); await tap('#edPaste'); return await visible('edPasteStep'); } },
   { sel: '#edPasteArea', does: 'accepts typed or pasted text', test: async () => {

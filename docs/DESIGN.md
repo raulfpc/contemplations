@@ -134,3 +134,22 @@ person's own texts are theirs alone.
   the regrouping boundary at `through` splits the unit that contains it.
 - **Editing and deleting.** These live in the preferences sheet, under "Este texto", only for one's own texts.
   Deleting takes two taps. Changing an own text's words resets its position, while a title-only edit keeps it.
+
+## Sentences, pages and notes (2026-12-01)
+
+- **"Frase" for prose.** The owner wanted to reveal the contemplations sentence by sentence. A sentence ends at
+  `. ? ! …`, closing quotes or brackets may follow, and every paragraph end also ends one. A question inside
+  quotation marks ends its sentence ("…onde estarei amanhã?"). Sentences use the block layout (left-aligned,
+  `text-wrap: pretty`, up to 84% of the stage height). The longest sentence (38 words) shows at 24px on a 360px
+  phone; short ones go up to 60px. Poems keep four modes (Agrupada / Palavra / Verso / Estrofe); a fifth would
+  not fit a 360px segmented control.
+- **Pages before reading.** Choosing the camera on Android returns one photo at a time, so photos are now
+  collected as numbered pages. "Adicionar página" adds the next one, × takes one out, and "Ler as N páginas" sends
+  them all in one call. Each page is downscaled to ≤ 2200 px on its long side, upright, as JPEG 0.88, so a batch
+  of phone photos stays within the image limits. Pages survive leaving the editor and Cancelar.
+- **Doubts vs notes.** Claude once put English explanations into `doubts`, so they read as "words to confirm".
+  `doubts` now only survive if they are ≤ 4 words and appear verbatim in the transcription. Remarks go in
+  `notes`, asked for in European Portuguese, and each is shown as its own line.
+- **Hint vs text on wide screens.** A stronger geometry check (the hint counts as an obstacle) found that on wide
+  screens "Fim da contemplação" overlapped the last unit. This bug predated today. The hint now shares the bottom
+  strip with ↺: centred at the start, beside ↺ at the end.

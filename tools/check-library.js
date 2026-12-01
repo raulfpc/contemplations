@@ -17,7 +17,10 @@ function png() {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 const STANZAS = POEM_TEXT.split(/\n\s*\n/).map(s => s.split('\n'));
-const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind: 'poem', stanzas: STANZAS, doubts: ['lêem'] };
+// Claude sometimes puts explanations where only words belong; the app must keep them apart.
+const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind: 'poem', stanzas: STANZAS,
+  doubts: ['lêem', 'The first stanza continues from a previous page not shown, so its beginning may be missing.', 'palavrainexistente'],
+  notes: ['O texto parece continuar numa página seguinte.'] };
 
 (async () => {
   const browser = await launch();
@@ -95,14 +98,27 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await p.waitForTimeout(300);
     await p.tap('#addBtn'); await p.waitForTimeout(400);
     check(await vis(p, 'edPhotos') && !(await vis(p, 'edChooseNote')), 'B: with Claude, the photo option is offered');
+    // Pages are collected first: two from the gallery, then one more "from the camera".
     await p.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }, { name: 'p2.png', mimeType: 'image/png', buffer: png() }]);
-    await p.waitForTimeout(150);
-    check(await vis(p, 'edWorking') && /2 fotografias/.test(await txt(p, 'edWorkingText')), 'B: reading photos shows progress');
+    await p.waitForTimeout(200);
+    const pagesN = () => p.evaluate(() => document.querySelectorAll('#edPages li').length);
+    check(await vis(p, 'edPagesStep') && await pagesN() === 2 && !(await p.evaluate(() => window.__sampleCalls)), 'B: chosen photos are collected as pages, nothing is sent yet');
+    const chooser = p.waitForEvent('filechooser');
+    await p.tap('#edAddPage'); const fc = await chooser;
+    await fc.setFiles({ name: 'p3.png', mimeType: 'image/png', buffer: png() }); await p.waitForTimeout(200);
+    check(await pagesN() === 3 && (await p.evaluate(() => [...document.querySelectorAll('.ed-page-n')].map(n => n.textContent).join(''))) === '123', 'B: "Adicionar página" adds the next page, numbered in order');
+    await p.tap('#edPages li:nth-child(2) .ed-remove'); await p.waitForTimeout(200);
+    check(await pagesN() === 2 && (await txt(p, 'edReadPages')) === 'Ler as 2 páginas', 'B: a page can be taken out, and the rest renumber');
+    await p.tap('#edReadPages'); await p.waitForTimeout(150);
+    check(await vis(p, 'edWorking') && /2 páginas/.test(await txt(p, 'edWorkingText')), 'B: reading the pages shows progress');
     await p.waitForTimeout(700);
     const call = await p.evaluate(() => window.__lastSample);
     check(call.images === 2 && call.tier === 'complex', 'B: both photos go to Claude, in order, on the careful model tier');
     check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT && await p.inputValue('#edTitle') === 'Autopsicografia', 'B: the transcription arrives in the review, with its title');
-    check(/fotografias/.test(await txt(p, 'edReviewNote')) && /lêem/.test(await txt(p, 'edReviewNote')), 'B: the review asks to check against the photos and lists doubtful words');
+    const notes = await p.evaluate(() => [...document.querySelectorAll('#edReviewNote p')].map(n => n.textContent));
+    check(notes.some(n => /fotografias/.test(n)), 'B: the review asks to check against the photos');
+    check(notes.some(n => n === 'Palavras a confirmar: lêem'), 'B: only real words from the text are listed as words to confirm (explanations and invented words are dropped)');
+    check(notes.includes('O texto parece continuar numa página seguinte.'), 'B: Claude\'s note to the reader is shown on its own line');
     check(await p.evaluate(() => document.querySelectorAll('#edPhotosView img').length) === 2, 'B: the photos are shown beside the text for checking');
     check(!(await vis(p, 'edLocal')), 'B: no "only on this device" note when texts sync');
     await p.tap('#edSave'); await p.waitForTimeout(500);
@@ -145,8 +161,11 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await r.evaluate(() => document.getElementById('edPasteArea').value = '');
     await r.goBack(); await r.waitForTimeout(300); await r.tap('#addBtn'); await r.waitForTimeout(300);
     await r.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
-    await r.waitForTimeout(3300);
-    check(await vis(r, 'edChoose') && /autorização/.test(await txt(r, 'edChooseError')), 'B: if Claude is not allowed, the choice step explains why');
+    await r.waitForTimeout(200); await r.tap('#edReadPages'); await r.waitForTimeout(200);
+    await r.tap('#edCancel'); await r.waitForTimeout(200);
+    check(await vis(r, 'edPagesStep') && await r.evaluate(() => document.querySelectorAll('#edPages li').length) === 1, 'B: Cancelar while reading returns to the pages, all kept');
+    await r.tap('#edReadPages'); await r.waitForTimeout(3400);
+    check(await vis(r, 'edPagesStep') && /autorização/.test(await txt(r, 'edPagesError')), 'B: if Claude is not allowed, the pages stay and the reason is shown');
     check(e2.length + e3.length === 0, 'B: no page errors ' + e2.concat(e3).join('; '));
   }
 
