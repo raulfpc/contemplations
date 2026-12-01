@@ -153,3 +153,17 @@ person's own texts are theirs alone.
 - **Hint vs text on wide screens.** A stronger geometry check (the hint counts as an obstacle) found that on wide
   screens "Fim da contemplação" overlapped the last unit. This bug predated today. The hint now shares the bottom
   strip with ↺: centred at the start, beside ↺ at the end.
+
+## Editor screens are layers (2026-12-01)
+
+The owner chose "Colar texto", wanted the photo option instead, and pressed ‹. It skipped the options page
+and left the editor, and `+` then reopened the empty paste box with no way back to the options. Fixes:
+- **Layers.** Each editor screen has its own history layer: `ed` options, `ed2` paste or pages, `ed3` review.
+  Back retraces them one at a time.
+- **`+` opens on the options.** It resumes only real work in progress (a non-empty paste, collected pages or a
+  review), and then rebuilds the layers beneath, so Back still reaches the options.
+- **One step at a time elsewhere too.** Saving a new text leaves all editor layers with one `history.go(-depth)`,
+  so Back from the new text goes to the catalogue. "Começar de novo" goes back to the options, and removing the
+  last page goes back to the options.
+- **A general guard.** The bug survived because its test encoded the wrong expectation. The guard now walks
+  whole paths and requires Back to return the exact reverse.

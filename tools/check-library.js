@@ -154,12 +154,15 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await r.tap('#edCancel'); await r.waitForTimeout(200);
     check(await vis(r, 'edPasteStep') && await r.inputValue('#edPasteArea') === POEM_TEXT, 'B: Cancelar stops Claude and keeps the pasted text');
     await r.tap('#edBack'); await r.waitForTimeout(300);
-    await r.tap('#addBtn'); await r.waitForTimeout(300);
-    check(await vis(r, 'edPasteStep') && await r.inputValue('#edPasteArea') === POEM_TEXT, 'B: leaving and coming back keeps the paste in progress');
+    check(await vis(r, 'edChoose'), 'B: ‹ from the paste box goes back to the options');
     await r.tap('#edBack'); await r.waitForTimeout(300);
     await r.tap('#addBtn'); await r.waitForTimeout(300);
+    check(await vis(r, 'edPasteStep') && await r.inputValue('#edPasteArea') === POEM_TEXT, 'B: leaving and coming back resumes the paste in progress');
     await r.evaluate(() => document.getElementById('edPasteArea').value = '');
-    await r.goBack(); await r.waitForTimeout(300); await r.tap('#addBtn'); await r.waitForTimeout(300);
+    await r.tap('#edBack'); await r.waitForTimeout(300);
+    await r.tap('#edBack'); await r.waitForTimeout(300);
+    await r.tap('#addBtn'); await r.waitForTimeout(300);
+    check(await vis(r, 'edChoose'), 'B: with nothing in progress, + opens the options');
     await r.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
     await r.waitForTimeout(200); await r.tap('#edReadPages'); await r.waitForTimeout(200);
     await r.tap('#edCancel'); await r.waitForTimeout(200);

@@ -1555,7 +1555,9 @@ const App = (() => {
     $("edBody").scrollTop = 0;
   }
   function edError(msg, where = "edChooseError") { $(where).textContent = msg || ""; }
-  function showEditor(editId = null) {
+  // fresh: opened from "+" (resume work in progress, rebuilding the layers beneath it so Back
+  // still walks back through the screens); otherwise the caller manages history.
+  function showEditor(editId = null, fresh = false) {
     releaseWake();
     catalogue.hidden = true; view.hidden = true; editor.hidden = false;
     edError(""); edError("", "edPasteError"); edError("", "edSaveError");
@@ -1565,10 +1567,15 @@ const App = (() => {
       $("edHeading").textContent = "Editar texto";
       review({ title: t.title, author: t.author || "", kind: kindOf(t), text: TextModel.toEditable(t.paragraphs), doubts: [], how: "edit", photos: [] });
     } else {
-      ed = { mode: "new", id: null, step: ed.mode === "new" ? ed.step : "edChoose", abort: null };
+      ed = { mode: "new", id: null, step: "edChoose", abort: null, src: ed.src || "paste" };
       $("edHeading").textContent = "Novo texto";
-      if (draft) review(draft);
-      else step(ed.step === "edPasteStep" ? "edPasteStep" : ed.step === "edPagesStep" && pages.length ? "edPagesStep" : "edChoose");
+      const pasted = $("edPasteArea").value.trim();
+      const inProgress = draft || (ed.src === "pages" && pages.length) || (ed.src === "paste" && pasted);
+      if (fresh && inProgress) {
+        pushLayer("ed2");
+        if (draft) { pushLayer("ed3"); review(draft); }
+        else showSource();
+      } else step("edChoose");
     }
     Importer.photoLimits().then(l => {
       $("edPhotos").hidden = !l;
@@ -1579,9 +1586,19 @@ const App = (() => {
   }
   function leaveEditor() {
     if (ed.abort) { ed.abort.abort(); ed.abort = null; }
-    if (ed.step === "edWorking") step(draft ? "edReview" : pages.length ? "edPagesStep" : "edChoose");
     editor.hidden = true;
     if (ed.mode === "edit" && byId(ed.id)) open(ed.id, false); else showCatalogue();
+  }
+  function showSource() {
+    if (ed.src === "pages" && pages.length) { renderPages(); step("edPagesStep"); }
+    else step("edPasteStep");
+  }
+  // The screen that belongs to each editor layer: "ed" options, "ed2" paste or pages, "ed3" review.
+  function stepForLayer(v) {
+    if (ed.abort) { ed.abort.abort(); ed.abort = null; }
+    if (v === "ed") step("edChoose");
+    else if (v === "ed2") { draft = null; showSource(); }
+    else if (v === "ed3") { if (draft) review(draft); else history.back(); }
   }
   function working(text) { $("edWorkingText").textContent = text; step("edWorking"); }
   function review(r) {
@@ -1630,6 +1647,8 @@ const App = (() => {
     const max = photoMax || 20;
     const room = Math.max(0, max - pages.length);
     for (const f of [...files].slice(0, room)) pages.push({ file: f, url: URL.createObjectURL(f) });
+    ed.src = "pages";
+    if (layer() === "ed") pushLayer("ed2");
     edError(files.length > room ? `Cabem no máximo ${max} páginas de cada vez.` : "", "edPagesError");
     edError("");
     renderPages();
@@ -1648,7 +1667,9 @@ const App = (() => {
         URL.revokeObjectURL(pg.url);
         pages.splice(k, 1);
         edError("", "edPagesError");
-        if (pages.length) renderPages(); else step("edChoose");
+        if (pages.length) renderPages();
+        else if (layer() === "ed2") history.back(); // no pages left: back to the options
+        else step("edChoose");
       });
       li.append(img, n, x);
       ol.append(li);
@@ -1680,6 +1701,7 @@ const App = (() => {
       const r = await Importer.fromPhotos(blobs, ac.signal);
       if (ac.signal.aborted) return;
       r.photos = pages.map(pg => pg.url);
+      if (layer() === "ed2") pushLayer("ed3");
       review(r);
     } catch (e) {
       if (ac.signal.aborted || (e && e.code === "cancelled")) return;
@@ -1696,15 +1718,17 @@ const App = (() => {
     try {
       const r = await Importer.fromPaste(raw, ac.signal);
       if (ac.signal.aborted) return;
+      if (layer() === "ed2") pushLayer("ed3");
       review(r);
     } catch (e) {
       if (ac.signal.aborted) return;
+      if (layer() === "ed2") pushLayer("ed3");
       review(Importer.local(raw));
     } finally { if (ed.abort === ac) ed.abort = null; }
   }
   function onCancelWork() {
     if (ed.abort) { ed.abort.abort(); ed.abort = null; }
-    step(draft ? "edReview" : pages.length ? "edPagesStep" : $("edPasteArea").value.trim() ? "edPasteStep" : "edChoose");
+    showSource();
   }
   function onSave() {
     const kind = $("kindSeg").querySelector("button.on").dataset.value;
@@ -1725,26 +1749,33 @@ const App = (() => {
     const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const author = draft && draft.author ? draft.author : "";
     Library.save({ id, title, author, kind, paragraphs, createdAt: Date.now() });
-    draft = null; $("edPasteArea").value = ""; ed.step = "edChoose"; pages = [];
+    draft = null; $("edPasteArea").value = ""; ed.step = "edChoose"; pages = []; ed.src = "paste";
     buildCatalogue();
     Store.setThrough(id, -1);
-    setLayer("c");
-    open(id);
+    const depth = { ed: 1, ed2: 2, ed3: 3 }[layer()] || 0;
+    if (depth) { afterPop = () => { open(id); pushLayer("c"); }; history.go(-depth); }
+    else { setLayer("c"); open(id); }
   }
   function bindEditor() {
-    $("edBack").addEventListener("click", () => { if (layer() === "ed") history.back(); else leaveEditor(); });
+    $("edBack").addEventListener("click", () => { if (isEd(layer())) history.back(); else leaveEditor(); });
     $("edPhotos").addEventListener("click", () => $("edFile").click());
     $("edFile").addEventListener("change", e => { const f = e.target.files; addPages(f ? [...f] : []); e.target.value = ""; });
     $("edAddPage").addEventListener("click", () => $("edFile").click());
     $("edReadPages").addEventListener("click", onReadPages);
-    $("edPaste").addEventListener("click", () => { step("edPasteStep"); $("edPasteArea").focus(); });
+    $("edPaste").addEventListener("click", () => {
+      ed.src = "paste";
+      if (layer() === "ed") pushLayer("ed2");
+      step("edPasteStep"); $("edPasteArea").focus();
+    });
     $("edPasteGo").addEventListener("click", onPasteGo);
     $("edCancel").addEventListener("click", onCancelWork);
     $("edSave").addEventListener("click", onSave);
     $("edDiscard").addEventListener("click", () => {
       draft = null; $("edPasteArea").value = ""; edError("");
       for (const pg of pages) URL.revokeObjectURL(pg.url);
-      pages = []; step("edChoose");
+      pages = []; ed.src = "paste";
+      const depth = { ed2: 1, ed3: 2 }[layer()] || 0; // back to the options page
+      if (depth) history.go(-depth); else step("edChoose");
     });
     $("kindSeg").addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
@@ -1757,10 +1788,13 @@ const App = (() => {
 
   /* ---- system Back button (Android, browser) ----
      One history entry per layer: catalogue ("cat") → text ("c") → preferences ("sheet"),
-     and catalogue → editor ("ed"). Back steps down one layer. The on-screen ‹, tapping
+     and catalogue → editor options ("ed") → paste or pages ("ed2") → review ("ed3").
+     Editing an own text: text → editor ("ed", the review). Back steps down one layer. The on-screen ‹, tapping
      outside the sheet, Escape and dragging the sheet down go through history too, so
      every way of going back behaves the same. */
   const layer = () => (history.state && history.state.ctp) || "cat";
+  const isEd = v => /^ed/.test(v);
+  let afterPop = null; // what to show once a multi-step history.go() has landed
   function pushLayer(v) { try { history.pushState({ ctp: v }, ""); } catch (e) {} }
   function setLayer(v) { try { history.replaceState({ ctp: v }, ""); } catch (e) {} }
   // After a restore, make history match the screen: the catalogue below, the open view on top.
@@ -1780,9 +1814,14 @@ const App = (() => {
   }
   function onPopState() {
     const v = layer();
+    if (afterPop) { const f = afterPop; afterPop = null; editor.hidden = true; f(); return; }
     if (!sheet.hidden && v !== "sheet") closeSheet();
-    if (!editor.hidden && v !== "ed") { leaveEditor(); if (v === "cat" && !view.hidden) showCatalogue(); return; }
-    if (v === "ed" && editor.hidden) { showEditor(); return; }
+    if (!editor.hidden) {
+      if (!isEd(v)) { leaveEditor(); if (v === "cat" && !view.hidden) showCatalogue(); return; }
+      if (ed.mode === "new") stepForLayer(v);
+      return;
+    }
+    if (isEd(v)) { showEditor(); stepForLayer(v); return; }
     if (v === "cat" && !view.hidden) showCatalogue();
     else if (v === "c" && view.hidden && byId(Store.get().currentId)) open(Store.get().currentId);
   }
@@ -1804,7 +1843,7 @@ const App = (() => {
     bindEditor();
 
     $("backBtn").addEventListener("click", goBack);
-    $("addBtn").addEventListener("click", () => { showEditor(); pushLayer("ed"); });
+    $("addBtn").addEventListener("click", () => { pushLayer("ed"); showEditor(null, true); });
     document.querySelectorAll("[data-open-settings]").forEach(b => b.addEventListener("click", () => {
       if (!sheet.hidden || closing) return;
       openSheet(); pushLayer("sheet");

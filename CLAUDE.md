@@ -37,6 +37,12 @@ transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at sc
   (sheet → contemplation → catalogue), Escape closes, touch scrolling works. Before building any element, ask
   "what will a person try with this?" and implement and test all of it. `npm run check:affordances` enforces
   this: an interactive-looking element without a registered behavioural test fails the build.
+- **Every screen is a layer; Back retraces any path exactly.** System Back and the on-screen ‹ must return
+  through the screens in the reverse order they were visited, never skip one and never leave the app early
+  (e.g. review → paste box → options → catalogue). Re-entering a flow starts at its first screen unless work is
+  in progress, and even then Back still reaches the first screen. Any new screen goes into `PATHS` in
+  `tools/check-affordances.js`, which walks each path and requires the exact reverse on Back. (Added 2026-12-01
+  after the owner found ‹ on the paste box skipped the options page.)
 - **Maximum legibility** for a half-closed-eyes glance. Big, bold, plain system sans.
 - **Portuguese UI labels.** The UI copy follows the owner's mockup ("Desliza para revelar…"). The contemplation
   texts are whatever edition is photographed, kept exactly as printed.
@@ -52,7 +58,7 @@ transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at sc
 | 3b. `Importer` | Photos (collected as pages first, each downscaled to ≤ 2200 px) → `sample.json` with images (`modelTier: "complex"`): verbatim transcription + structure + `doubts` (kept only if they are ≤ 4 words actually in the text) + `notes` (Portuguese remarks for the reader). Headings are never stanzas; parts of other texts on the pages are left out. Paste → Claude may only decide verse/stanza breaks; the answer is accepted only if it has **exactly the same non-space characters** (line-end hyphens may be rejoined), else the paste is kept as is (`local()`). Always followed by a human review step. |
 | 4. `Memorize` | Reveal engine, two layouts: `track` (words/groups on one horizontal line, faded trail to the left) and `line`/`stanza`/`sentence` blocks (largest font that fits, bottom `--reserve` strip kept free for the hint and ↺, wrapped verses hang-indented in stanzas, previous block faded above). Future units are never created. |
 | 5. `bindGestures` | Pointer-event swipe: fires once per gesture as soon as it is clearly horizontal (34px), or on a quick flick. |
-| 6. `App` | Catalogue (sections "Os meus textos" / "Biblioteca" when own texts exist), text view, Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`, `cat` → `ed`. |
+| 6. `App` | Catalogue (sections "Os meus textos" / "Biblioteca" when own texts exist), text view, Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`; `cat` → `ed` (options) → `ed2` (paste or pages) → `ed3` (review); editing an own text: `c` → `ed` (its review). |
 
 Position is saved as `through[id]` = index of the last revealed **atom**, not unit, so it survives grouping
 changes and rotation. Regrouping forces a unit boundary at `through`, so it never uncovers a hidden word.

@@ -241,8 +241,45 @@ const AFFORDANCES = [
       return await ev(() => document.getElementById('edBody').scrollTop > 50); } },
 ];
 
+/* ---------- Back retraces every path ----------
+   Walk a path through the app, recording each screen; then press system Back once per step:
+   the screens must come back in exactly the reverse order, and Back must never leave the page early. */
+const screen = () => ev(() => {
+  const vis = id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; };
+  if (vis('sheet')) return 'sheet';
+  if (vis('editor')) return ['edChoose', 'edPagesStep', 'edPasteStep', 'edWorking', 'edReview'].find(vis) || 'editor?';
+  if (vis('contemplation')) return 'text';
+  if (vis('catalogue')) return 'catalogue';
+  return '?';
+});
+async function retrace(setup, steps) {
+  await setup();
+  const seen = [await screen()];
+  for (const st of steps) { await st(); seen.push(await screen()); }
+  const got = [];
+  for (let k = 0; k < steps.length; k++) { if (!(await back())) return { ok: false, seen, back: [...got, 'LEFT THE PAGE'] }; got.push(await screen()); }
+  const want = seen.slice(0, -1).reverse();
+  return { ok: JSON.stringify(got) === JSON.stringify(want), seen, back: got };
+}
+const PATHS = [
+  ['catalogue → options → paste → review', () => STATES.catalogue(), [
+    () => tap('#addBtn'), () => tap('#edPaste'),
+    async () => { await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1700); }]],
+  ['catalogue → options → pages → review', () => STATES.catalogue(), [
+    () => tap('#addBtn'),
+    async () => { await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300); },
+    async () => { await tap('#edReadPages'); await page.waitForTimeout(1900); }]],
+  ['catalogue → text → preferences', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#settingsBtn')]],
+  ['catalogue → own poem → preferences', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn')]],
+  ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
+];
+
 /* ---------- platform conventions ---------- */
 const CONVENTIONS = [
+  ...PATHS.map(([name, setup, steps]) => ({ name: `Back retraces the path exactly: ${name}`, test: async () => {
+    const r = await retrace(setup, steps);
+    if (!r.ok) console.log(`   seen: ${r.seen.join(' → ')}\n   back: ${r.back.join(' → ')}`);
+    return r.ok; } })),
   { name: 'system Back closes the preferences sheet (contemplation stays open)', test: async () => {
       await STATES['sheet-from-contemplation'](); const same = await back();
       return same && !(await sheetOpen()) && await visible('contemplation'); } },
@@ -269,13 +306,37 @@ const CONVENTIONS = [
   { name: '→ and ← keys step through the text', test: async () => {
       await STATES['memorize-start'](); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowLeft'); return (await idx()) === 0; } },
-  { name: 'system Back from the editor returns to the catalogue, keeping the draft', test: async () => {
-      await STATES['editor-paste'](); await page.fill('#edPasteArea', 'Rascunho'); const same = await back();
-      const cat = await visible('catalogue'); await tap('#addBtn');
-      return same && cat && (await page.inputValue('#edPasteArea')) === 'Rascunho'; } },
-  { name: 'system Back while Claude is working cancels it and leaves the editor', test: async () => {
-      await STATES['editor-working'](); const same = await back(); await page.waitForTimeout(1600);
-      return same && await visible('catalogue') && !(await visible('editor')); } },
+  { name: 'owner report 2026-12-01: + → Colar texto → Back → + shows the options again (not the empty paste box)', test: async () => {
+      await STATES['editor-paste'](); const same = await back();
+      const onOptions = await visible('edChoose') && await visible('editor');
+      await back(); await tap('#addBtn');
+      return same && onOptions && await visible('edChoose') && !(await visible('edPasteStep')); } },
+  { name: 'the on-screen ‹ steps back one editor screen at a time (paste → options → catalogue)', test: async () => {
+      await STATES['editor-paste'](); await tap('#edBack'); const a = await visible('edChoose');
+      await tap('#edBack'); return a && await visible('catalogue'); } },
+  { name: 'Back walks review → pages → options → catalogue, keeping the pages', test: async () => {
+      await STATES['editor-pages'](); await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const reviewed = await visible('edReview');
+      let same = await back(); const pagesBack = await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 2;
+      same = (await back()) && same; const opts = await visible('edChoose');
+      same = (await back()) && same;
+      return reviewed && pagesBack && opts && same && await visible('catalogue'); } },
+  { name: 'work in progress resumes on +, and Back from it still reaches the options', test: async () => {
+      await STATES['editor-paste'](); await page.fill('#edPasteArea', 'Rascunho');
+      await back(); await back(); await tap('#addBtn');
+      const resumed = await visible('edPasteStep') && (await page.inputValue('#edPasteArea')) === 'Rascunho';
+      const same = await back();
+      return resumed && same && await visible('edChoose'); } },
+  { name: 'removing the last page returns to the options, and Back then leaves', test: async () => {
+      await STATES['editor-pages'](); await tap('#edPages li:nth-child(1) .ed-remove'); await tap('#edPages li:nth-child(1) .ed-remove');
+      const opts = await visible('edChoose'); const same = await back();
+      return opts && same && await visible('catalogue'); } },
+  { name: 'system Back while Claude is working cancels it and returns to the options', test: async () => {
+      await STATES['editor-working'](); const same = await back(); await page.waitForTimeout(1700);
+      return same && await visible('edChoose') && !(await visible('edReview')); } },
+  { name: '"Começar de novo" returns to the options, and Back then leaves', test: async () => {
+      await STATES['editor-review'](); await tap('#edDiscard'); const opts = await visible('edChoose');
+      const same = await back(); return opts && same && await visible('catalogue'); } },
   { name: 'system Back from editing a text returns to that text', test: async () => {
       await STATES['sheet-own-poem'](); await tap('#editText'); const same = await back();
       return same && await visible('contemplation') && !(await visible('editor')); } },

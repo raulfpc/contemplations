@@ -28,6 +28,10 @@ and UX reviewer. Screenshots only count once you have looked at them and judged 
      `[data-close]`, overflowing scroll areas), and FAILS on any that isn't registered with a behavioural test in
      `AFFORDANCES`. It then runs those tests with real touch input, plus the platform conventions in
      `CONVENTIONS` (system Back at every layer without leaving the page, Escape, arrow keys, touch scrolling).
+     It also checks **Back retracing**: for every path in `PATHS` it records each screen, presses Back once per
+     step, and requires exactly the reverse sequence without leaving the page. Add every new screen or flow to
+     `PATHS`. A hand-written expectation can be wrong (one was: "Back from the paste box leaves the editor"), but
+     the reverse of the path someone walked can't be.
      When you add or change any interactive element, register it and test **everything a person will try**,
      not just the action you built. A sheet invites swipe down, Back and an outside tap. A list invites scrolling.
      A hint promises the gesture it names. Then prove the test can fail: run it against the old version
