@@ -214,7 +214,8 @@ The owner wanted to share the link without visitors getting his library.
   the photos and sends. The banner is deliberately not explained: people can read it, and the prompt, for themselves. The clipboard copy stays as a safety net, because the
   parameter is undocumented outside the desktop app.
 - **Back from the chat, ready to save (2026-12-03).** The owner wanted Claude to answer with a link back to the
-  app carrying the text, title and kind. According to the platform docs, artifact pages receive only a plain
-  `#name`, never a query string or data in the hash (the owner is checking this on his phone). So the chat answers with one code block in a fixed format (`TÍTULO:`, `TIPO:`,
+  app carrying the text, title and kind. Artifact pages receive only a plain `#name`, never a query string or
+  data in the hash: the platform docs say so, and the owner's phone test with a diagnostic page confirmed it
+  (`?q=` and `#titulo=Ola` arrived empty, `#ola` arrived). So the chat answers with one code block in a fixed format (`TÍTULO:`, `TIPO:`,
   `---`, text). When the chat link is tapped, the app is already waiting in the paste box. Pasting the block opens
   the review with everything filled in, and the reader only taps "Guardar". An ordinary paste works as before.

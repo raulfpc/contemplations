@@ -101,12 +101,12 @@ Consequences:
   and text, and the reader only taps "Guardar". Never mention the photo feature to readers who can't have it. It is not
   about Free vs paid, and it doesn't depend on Claude Code or the API: `sample` runs on the viewer's claude.ai
   account, when the platform allows it. Verified 2026-12-03 with a second personal account.
-- **Data probably can't come back by link (being verified).** The owner asked for a return link carrying the text.
-  The artifact platform docs say pages receive only a plain `#name` from their URL, never a query string or
-  `#key=value`, and GitHub reports agree. The owner is testing it with the diagnostic artifact "Teste de endereço"
-  (https://claude.ai/artifact/USbGRL4ir3fuXLbQfxghFy). Until it's settled, the text comes back by copy and paste,
-  in the fixed format above. A return link could also open the app in another browser or app, where a visitor's
-  local library is a different one.
+- **Data can't come back by link (verified 2026-12-03).** The owner asked for a return link carrying the text.
+  Tested on his phone with the diagnostic artifact "Teste de endereço" (https://claude.ai/artifact/USbGRL4ir3fuXLbQfxghFy):
+  `?q=…` → nothing arrives; `#ola` → arrives; `#titulo=Ola` → nothing arrives. Only a plain `#name` reaches the
+  page, as the platform docs say. Encoding a text into letters and digits inside a `#name` was rejected: the chat
+  would have to encode thousands of characters by hand, and one slip would corrupt the text silently. So the
+  text comes back by copy and paste, in the fixed format above.
 - Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it.
 
 ## Validation loop (mandatory, not optional)
