@@ -34,7 +34,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     const { page: p, errors } = await openPage(browser, { open: false, touch: true });
     await p.tap('#addBtn'); await p.waitForTimeout(300);
     check(await vis(p, 'editor') && await vis(p, 'edChoose'), 'A: + opens the editor at the choice step');
-    check(!(await vis(p, 'edPhotos')) && /abre esta página no Claude/.test(await txt(p, 'edChooseNote')), 'A: outside Claude, the photo option is hidden and the reason says to open it in Claude');
+    check(!(await vis(p, 'edPhotos')) && await vis(p, 'edChat'), 'A: outside Claude, "Fotografias" is replaced by transcribing photos in a Claude chat');
     await p.tap('#edPaste'); await p.waitForTimeout(200);
     check(await vis(p, 'edPasteStep') && await p.evaluate(() => document.activeElement.id) === 'edPasteArea', 'A: "Colar texto" opens the paste box, focused');
     await p.tap('#edPasteGo'); await p.waitForTimeout(150);
@@ -187,15 +187,47 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- E. inside Claude, but photo reading not offered ---------- */
-  for (const [label, mock, re] of [
-    ['signed out', { sample: false, db: false, user: false }, /só funciona para quem a criou.*cola aqui o texto/],
-    ['another account, Claude not offered', { sample: false, db: { writable: false } }, /só funciona para quem a criou.*cola aqui o texto/],
+  for (const [label, mock] of [
+    ['signed out', { sample: false, db: false, user: false }],
+    ['another account (Claude runs only for the owner)', { sample: false, db: { writable: false } }],
   ]) {
-    const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock });
+    const { ctx, page: p, errors } = await openPage(browser, { open: false, touch: true, mock });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await ctx.route('https://claude.ai/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Claude</title>' }));
     await p.waitForTimeout(300);
     await p.tap('#addBtn'); await p.waitForTimeout(400);
-    check(!(await vis(p, 'edPhotos')) && re.test(await txt(p, 'edChooseNote')), `E: ${label}: no photo option, and the reason shown is the right one`);
+    const words = (await txt(p, 'edChoose')).toLowerCase();
+    check(!(await vis(p, 'edPhotos')) && await vis(p, 'edChat') && !/só funciona para quem|inicia sessão/.test(words),
+      `E: ${label}: no photo option and no talk of a feature they can't use; "Transcrever fotografias no Claude" instead`);
+    const popup = p.waitForEvent('popup');
+    await p.tap('#edChat');
+    const tab = await popup; await tab.waitForLoadState().catch(() => {});
+    const clip = await p.evaluate(() => navigator.clipboard.readText());
+    check(tab.url() === 'https://claude.ai/new', `E: ${label}: it opens a new Claude chat in another tab`);
+    check(/palavra por palavra/.test(clip) && /bloco de código/.test(clip) && /linha em branco entre estrofes/.test(clip),
+      `E: ${label}: and copies the transcription instructions (verbatim rules, one code block, stanzas)`);
+    check(await vis(p, 'edChatHelp') && /Instruções copiadas/.test(await txt(p, 'edChatMsg')) && !(await vis(p, 'edChatPrompt')),
+      `E: ${label}: and says what to do next`);
+    await tab.close();
     check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
+  }
+  {
+    // The clipboard refuses: the instructions are shown, selected, ready to copy by hand.
+    const { ctx, page: p, errors } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: false } });
+    await ctx.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } }); });
+    await ctx.route('https://claude.ai/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Claude</title>' }));
+    await p.reload(); await p.waitForTimeout(300);
+    await p.tap('#addBtn'); await p.waitForTimeout(400);
+    const popup = p.waitForEvent('popup'); await p.tap('#edChat'); (await popup).close();
+    await p.waitForTimeout(200);
+    const sel = await p.evaluate(() => { const t = document.getElementById('edChatPrompt'); return t.selectionEnd - t.selectionStart === t.value.length && /palavra por palavra/.test(t.value); });
+    check(await vis(p, 'edChatPrompt') && sel && /Não foi possível copiar/.test(await txt(p, 'edChatMsg')), 'E: if copying is refused, the instructions are shown selected, to copy by hand');
+    check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
+  }
+  {
+    const { page: p } = await openPage(browser, { open: false, touch: true, mock: { sample: { photos: PHOTO_RESULT }, db: { writable: true } } });
+    await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
+    check(await vis(p, 'edPhotos') && !(await vis(p, 'edChat')), 'E: the owner, who has photo reading, sees "Fotografias" and not the chat option');
   }
 
   /* ---------- D. closing the app right after saving ---------- */

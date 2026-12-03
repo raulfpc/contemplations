@@ -307,6 +307,10 @@ svg { display: block; }
   padding: 18px; border-radius: 16px; background: var(--track);
 }
 .ed-option:active { opacity: .85; }
+a.ed-option { color: inherit; text-decoration: none; }
+.ed-chat-help { display: grid; gap: 10px; }
+.ed-chat-help p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.editor textarea[readonly] { min-height: 12em; font-size: 15px; color: var(--muted); }
 .ed-option svg { width: 28px; height: 28px; color: var(--ink); margin-top: 2px; }
 .ed-option strong { display: block; font-size: 18px; font-weight: 650; margin-bottom: 4px; }
 .ed-option small { display: block; font-size: 15px; line-height: 1.45; color: var(--muted); }
@@ -483,11 +487,19 @@ svg { display: block; }
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
           <span><strong>Fotografias</strong><small>Tira ou escolhe fotografias das páginas, uma ou várias. O Claude transcreve-as palavra por palavra.</small></span>
         </button>
+        <a class="ed-option" id="edChat" href="https://claude.ai/new" target="_blank" rel="noopener" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          <span><strong>Transcrever fotografias no Claude</strong><small>Copia as instruções e abre uma conversa nova no Claude. Lá, cola-as, junta as fotografias das páginas e envia. Depois cola aqui o texto da resposta.</small></span>
+        </a>
         <button class="ed-option" id="edPaste">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><path d="M9 5.5H6V20h12V5.5h-3"/><path d="M9 11h6M9 14.5h6"/></svg>
           <span><strong>Colar texto</strong><small id="edPasteDesc">Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados.</small></span>
         </button>
-        <p class="ed-note" id="edChooseNote" hidden>Para ler fotografias, abre esta página no Claude com a tua conta.</p>
+        <div class="ed-chat-help" id="edChatHelp" hidden>
+          <p id="edChatMsg"></p>
+          <label class="ed-label" for="edChatPrompt" id="edChatPromptLabel" hidden>Instruções para o Claude</label>
+          <textarea id="edChatPrompt" rows="9" readonly hidden></textarea>
+        </div>
         <p class="ed-error" id="edChooseError" role="alert"></p>
         <input type="file" id="edFile" accept="image/*" multiple hidden>
       </div>
@@ -1634,11 +1646,10 @@ const App = (() => {
       $("edPhotos").hidden = !l;
       photoMax = l ? l.maxCount : 0;
       if (l) $("edFile").accept = l.mediaTypes.join(",");
-      $("edChooseNote").textContent = PHOTO_WHY[why] || "";
+      $("edChat").hidden = !!l;
       // Without Claude, verses and stanzas come from the pasted line breaks: say so, promise nothing more.
       $("edPasteDesc").textContent = l ? "Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados."
         : "Cola o texto copiado de outro lado. Cada linha é um verso; uma linha em branco separa estrofes.";
-      $("edChooseNote").hidden = !!l;
     });
   }
   function leaveEditor() {
@@ -1689,17 +1700,33 @@ const App = (() => {
       ? "Cada linha é um verso. Uma linha em branco separa estrofes."
       : "Uma linha em branco separa parágrafos.";
   }
-  // Why the photo option is missing, in the reader's terms.
-  const SHARED_NO_PHOTOS = "Numa página partilhada, ler fotografias com o Claude só funciona para quem a criou. " +
-    "Em alternativa, pede ao Claude numa conversa que transcreva as tuas fotografias palavra por palavra e cola aqui o texto.";
-  const PHOTO_WHY = {
-    viewer: "Para ler fotografias, abre esta página no Claude, no navegador ou na aplicação.",
-    // A shared page can't tell "signed out" from "another account": claude.ai gives neither an identity here,
-    // and runs Claude only for the page's owner (Help Center, "Share artifacts"). So one honest message.
-    signedout: SHARED_NO_PHOTOS,
-    claude: SHARED_NO_PHOTOS,
-    images: SHARED_NO_PHOTOS,
-  };
+  // For readers who can't have Claude read photos here (on a shared page only its owner can), the same
+  // rules the app gives Claude, as instructions for an ordinary Claude chat. The reply is shaped to be
+  // pasted straight into "Colar texto": title apart, the text alone in one code block.
+  const CHAT_PROMPT = `Vou enviar fotografias das páginas de um texto que quero decorar palavra por palavra, pela ordem das páginas. Transcreve-o exatamente.
+
+Regras:
+- Copia cada palavra, letra, acento, maiúscula e sinal de pontuação tal como está impresso, incluindo aspas e travessões. Não corrijas, não modernizes, não traduzas, não completes nem resumas nada.
+- Junta as palavras partidas por hífen só porque a linha impressa acabou; mantém os hífenes que pertencem à palavra.
+- Deixa de fora números de página, cabeçalhos, rodapés e chamadas de notas.
+- Se as páginas mostrarem parte de outro texto (por exemplo, o fim do texto anterior antes do título), deixa-a de fora.
+- Se for um poema: um verso por linha, mesmo que na página um verso longo continue na linha seguinte, e uma linha em branco entre estrofes.
+- Se for prosa: um parágrafo por linha e uma linha em branco entre parágrafos.
+
+Responde assim:
+1. Na primeira linha, o título (ou "Sem título").
+2. Depois, todo o texto num único bloco de código, sem o título, para eu o poder copiar.
+3. No fim, numa lista curta, as palavras que não conseguiste ler com certeza, se houver.`;
+  function chatHelp(copied) {
+    $("edChatHelp").hidden = false;
+    $("edChatMsg").textContent = copied
+      ? "Instruções copiadas. No Claude, cola-as na caixa de mensagem, junta as fotografias e envia. Depois copia o texto da resposta, volta aqui e escolhe “Colar texto”."
+      : "Não foi possível copiar automaticamente. Copia estas instruções, cola-as no Claude, junta as fotografias e envia. Depois copia o texto da resposta e escolhe “Colar texto”.";
+    const ta = $("edChatPrompt");
+    ta.value = CHAT_PROMPT;
+    ta.hidden = $("edChatPromptLabel").hidden = copied;
+    if (!copied) { ta.focus({ preventScroll: true }); ta.select(); }
+  }
   const FAIL = {
     not_granted: "Para ler fotografias, a aplicação precisa da tua autorização para usar o Claude.",
     sampling_disabled: "O Claude não está disponível nesta conta.",
@@ -1834,6 +1861,12 @@ const App = (() => {
     $("edFile").addEventListener("change", e => { const f = e.target.files; addPages(f ? [...f] : []); e.target.value = ""; });
     $("edAddPage").addEventListener("click", () => $("edFile").click());
     $("edReadPages").addEventListener("click", onReadPages);
+    $("edChat").addEventListener("click", () => {
+      try {
+        const p = navigator.clipboard && navigator.clipboard.writeText(CHAT_PROMPT);
+        if (p) p.then(() => chatHelp(true), () => chatHelp(false)); else chatHelp(false);
+      } catch (e) { chatHelp(false); }
+    });
     $("edPaste").addEventListener("click", () => {
       ed.src = "paste";
       if (layer() === "ed") pushLayer("ed2");
@@ -1924,7 +1957,7 @@ const App = (() => {
       buildCatalogue();
       open(EXAMPLE.id); pushLayer("c");
     });
-    Importer.photoLimits().then(l => { $("emptyStep1").textContent = l ? "Fotografa as páginas ou cola o texto" : "Cola o texto"; });
+    Importer.photoLimits().then(l => { $("emptyStep1").textContent = l ? "Fotografa as páginas ou cola o texto" : "Cola o texto (ou transcreve fotografias com a ajuda do Claude)"; });
     document.querySelectorAll("[data-open-settings]").forEach(b => b.addEventListener("click", () => {
       if (!sheet.hidden || closing) return;
       openSheet(); pushLayer("sheet");

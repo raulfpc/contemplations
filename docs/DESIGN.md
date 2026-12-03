@@ -200,3 +200,11 @@ The owner wanted to share the link without visitors getting his library.
   one honest message, with a workaround: transcribe the photos in a Claude chat and paste the text. Without Claude,
   "Colar texto" no longer promises automatic organisation: it says that each line is a verse and a blank line
   separates stanzas.
+- **Photos for everyone else, via a Claude chat (2026-12-03).** The owner pointed out that explaining a feature
+  readers will never see only confuses them. For them, "Fotografias" is replaced by "Transcrever fotografias no
+  Claude". One tap copies the app's transcription rules (`CHAT_PROMPT`: title apart, text in one code block,
+  verses one per line, a blank line between stanzas) and opens a new Claude chat. They attach the photos, send,
+  and paste the reply into "Colar texto". A prefilled chat link was considered and rejected: it is only documented
+  for the desktop app (`claude://claude.ai/new?q=`), and the web form reportedly stopped working. A button relying
+  on it would be a faux affordance. The first-visit step 1 says "Cola o texto (ou transcreve fotografias com a
+  ajuda do Claude)" for these readers.

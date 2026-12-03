@@ -90,8 +90,12 @@ Consequences:
   artifacts": on Pro/Max/Ultra, "outside your organization" means anyone other than the owner, and for them "the
   parts that use connected apps or Claude don't work", even for invited Editors. Such viewers also get no
   identity (`user.me().id` is null), exactly like a signed-out viewer, so the page cannot tell the two apart. The
-  app then hides the photo option, says why, and suggests asking Claude in a chat to transcribe the photos and
-  pasting the result. It is not about Free vs paid, and it doesn't depend on Claude Code or the API: `sample`
+  app then hides the photo option, and offers **"Transcrever fotografias no Claude"** in its place. That link
+  copies `CHAT_PROMPT` (the same verbatim rules, asking for the title apart and the text in one code block) and
+  opens `https://claude.ai/new` in a new tab; the reader attaches the photos there and pastes the reply into
+  "Colar texto". No prefilled-chat link is documented for web or mobile (only desktop `claude://claude.ai/new?q=`),
+  so the app copies instead. If copying fails, the instructions are shown selected, to copy by hand. Never mention
+  the photo feature to readers who can't have it. It is not about Free vs paid, and it doesn't depend on Claude Code or the API: `sample`
   runs on the viewer's claude.ai account, when the platform allows it. Verified 2026-12-03 with a second personal
   account.
 - Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it.

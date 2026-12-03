@@ -50,8 +50,11 @@ const back = async () => {
 // A clean start, free of races: the old page may still be syncing as it unloads, so the reset is
 // left as a note for the next load, where a script that runs before the app applies it.
 // '' = the two contemplations; a JSON list = exactly those texts. The (mock) private store is emptied too.
-async function fresh(url = PREVIEW, texts = '') {
-  await ev(t => sessionStorage.setItem('__fresh', t), texts);
+async function fresh(url = PREVIEW, texts = '', flags = {}) {
+  await ev(([t, f]) => {
+    sessionStorage.setItem('__fresh', t);
+    for (const k of ['nosample', 'noclip']) { if (f[k]) sessionStorage.setItem('__' + k, '1'); else sessionStorage.removeItem('__' + k); }
+  }, [texts, flags]);
   await page.goto('about:blank');
   await page.goto(url);
   await page.waitForTimeout(300);
@@ -67,6 +70,8 @@ const STATES = {
   'sheet-from-contemplation': async () => { await fresh(); await tap('.cat-item'); await tap('#settingsBtn'); },
   'sheet-from-catalogue': async () => { await fresh(); await tap('.cat-head [data-open-settings]'); },
   'editor-choose': async () => { await fresh(); await tap('#addBtn'); },
+  'editor-chat': async () => { await fresh(PREVIEW, '', { nosample: true }); await tap('#addBtn'); },
+  'editor-chat-fallback': async () => { await fresh(PREVIEW, '', { nosample: true, noclip: true }); await tap('#addBtn'); await clickChat(); },
   'editor-pages': async () => { await fresh(); await tap('#addBtn'); await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
   'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
   'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
@@ -75,6 +80,13 @@ const STATES = {
   'sheet-own-poem': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await tap('#settingsBtn'); },
 };
 const seedTexts = texts => fresh(PREVIEW, JSON.stringify(texts));
+// Tap "Transcrever fotografias no Claude"; returns the new tab's url (claude.ai is stubbed, never reached).
+async function clickChat() {
+  const popup = page.waitForEvent('popup', { timeout: 3000 });
+  await tap('#edChat');
+  const tab = await popup; const url = tab.url(); await tab.close(); await page.waitForTimeout(250);
+  return url;
+}
 const seedPoem = () => seedTexts([...TEXTS, POEM]);
 
 /* ---------- registry: selector → behavioural test ---------- */
@@ -166,6 +178,15 @@ const AFFORDANCES = [
       const verse = (await ev(() => Memorize.units[Memorize.index].text)) === 'O poeta é um fingidor.';
       await tap('#backBtn');
       return opened && verse && !(await visible('catEmpty')) && (await ev(() => document.querySelectorAll('.cat-item').length)) === 1; } },
+  { sel: '#edChat', does: 'copies the transcription instructions and opens a new Claude chat', test: async () => {
+      await STATES['editor-chat']();
+      const url = await clickChat();
+      const clip = await ev(() => navigator.clipboard.readText());
+      return url === 'https://claude.ai/new' && /palavra por palavra/.test(clip) && await visible('edChatHelp'); } },
+  { sel: '#edChatPrompt', does: 'if copying fails, holds the instructions, selected, to copy by hand', test: async () => {
+      await STATES['editor-chat-fallback']();
+      return await visible('edChatPrompt') && (await ev(() => { const t = document.getElementById('edChatPrompt');
+        return t.selectionEnd - t.selectionStart === t.value.length && /palavra por palavra/.test(t.value); })); } },
   { sel: '#addBtn', does: 'opens the editor to add a text', test: async () => {
       await STATES.catalogue(); await tap('#addBtn'); return await visible('editor') && await visible('edChoose'); } },
   { sel: '#edBack', does: 'leaves the editor (to the catalogue, or back to the text being edited)', test: async () => {
@@ -384,6 +405,17 @@ function scanAffordances(selectors) {
   ({ ctx, page } = await openPage(browser, { width: 390, height: 760, touch: true, open: false,
     mock: { sample: { photos: { title: 'T', author: '', kind: 'poem', stanzas: [['Um verso']], doubts: [] }, paste: 'structure', delayMs: 1500 }, db: { writable: true } } }));
   cdp = await ctx.newCDPSession(page);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await ctx.route('https://claude.ai/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Claude</title>' }));
+  // Flags for the next load: no photo reading (like any viewer but the owner), a clipboard that refuses.
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('__nosample') && window.claude) {
+      const use = window.claude.use;
+      window.claude = { use: name => (name === 'sample' ? Promise.resolve(null) : use(name)) };
+    }
+    if (sessionStorage.getItem('__noclip'))
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')), readText: () => Promise.resolve('') } });
+  });
   await ctx.addInitScript(fixture => {
     const f = sessionStorage.getItem('__fresh');
     if (f === null) return;
