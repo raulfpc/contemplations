@@ -2,7 +2,7 @@
 // modes: the current unit must not be clipped and must not touch the arrows,
 // restart button, mode toggle or title. Reports the smallest and largest
 // font size so legibility regressions are obvious.
-const { launch, openPage, POEM, check, finish } = require('./lib');
+const { launch, openPage, POEM, TEXTS, check, finish } = require('./lib');
 
 const SIZES = ['320x568', '360x600', '360x640', '390x760', '430x860', '640x360', '780x360', '800x320', '844x390', '932x430', '768x1024', '1280x800'];
 
@@ -11,7 +11,7 @@ const SIZES = ['320x568', '360x600', '360x640', '390x760', '430x860', '640x360',
   for (const s of SIZES) {
     const [width, height] = s.split('x').map(Number);
     // The built-in contemplations plus a poem added by the reader (verse and stanza modes too).
-    const { ctx, page, errors } = await openPage(browser, { width, height, open: false, seed: [POEM] });
+    const { ctx, page, errors } = await openPage(browser, { width, height, open: false, seed: [...TEXTS, POEM] });
     const ids = await page.evaluate(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.id));
     for (const id of ids) {
       await page.evaluate(id => document.querySelector(`.cat-item[data-id="${id}"]`).click(), id);

@@ -10,13 +10,14 @@
 //    Escape, arrow keys, touch scrolling.
 //
 // Run: node tools/check-affordances.js
-const { launch, openPage, buildPreview, POEM, POEM_TEXT, check, finish } = require('./lib');
+const { launch, openPage, buildPreview, POEM, POEM_TEXT, TEXTS, check, finish } = require('./lib');
 
 let page, cdp, ctx;
 const PAGE = { name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex') };
 const PREVIEW = buildPreview();
 // The same app with the catalogue repeated until it must scroll.
-const LONG = buildPreview(h => h.replace(/\n\];\n/, '\n];\nfor (const k of [1, 2, 3, 4, 5, 6]) CONTEMPLATIONS.push(...CONTEMPLATIONS.slice(0, 2).map(c => ({ ...c, id: c.id + "-" + k })));\n'), 'preview-long.html');
+// A library long enough to scroll: the two contemplations repeated.
+const LONG = [1, 2, 3, 4, 5, 6, 7].flatMap(k => TEXTS.map(t => ({ ...t, id: t.id + '-' + k, createdAt: t.createdAt + k })));
 
 /* ---------- touch helpers ---------- */
 async function drag(x, y, dx, dy, ms = 200, steps = 10) {
@@ -46,19 +47,19 @@ const back = async () => {
 };
 
 /* ---------- view states ---------- */
-// A clean start. The outgoing page may still flush its state to the (mock) private store
-// as it unloads, so storage is cleared again once that has happened.
-async function fresh(url = PREVIEW) {
-  if (page.url() !== url) await page.goto(url);
-  await ev(() => localStorage.clear());
+// A clean start, free of races: the old page may still be syncing as it unloads, so the reset is
+// left as a note for the next load, where a script that runs before the app applies it.
+// '' = the two contemplations; a JSON list = exactly those texts. The (mock) private store is emptied too.
+async function fresh(url = PREVIEW, texts = '') {
+  await ev(t => sessionStorage.setItem('__fresh', t), texts);
   await page.goto('about:blank');
   await page.goto(url);
-  await ev(() => localStorage.clear());
-  await page.reload(); await page.waitForTimeout(300);
+  await page.waitForTimeout(300);
 }
 const STATES = {
   catalogue: async () => { await fresh(); },
-  'catalogue-long': async () => { await fresh(LONG); },
+  'catalogue-long': async () => { await seedTexts(LONG); },
+  'first-visit': async () => { await seedTexts([]); },
   'memorize-start': async () => { await fresh(); await tap('.cat-item'); },
   'memorize-mid': async () => { await fresh(); await tap('.cat-item'); for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400); },
   'memorize-end': async () => { await fresh(); await tap('.cat-item'); await ev(() => { while (Memorize.next()); }); await page.waitForTimeout(400); },
@@ -73,17 +74,14 @@ const STATES = {
   'poem-line': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400); },
   'sheet-own-poem': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await tap('#settingsBtn'); },
 };
-async function seedPoem() {
-  await fresh();
-  await ev(p => localStorage.setItem('contemplacoes.texts.v1', JSON.stringify([p])), POEM);
-  await page.reload(); await page.waitForTimeout(300);
-}
+const seedTexts = texts => fresh(PREVIEW, JSON.stringify(texts));
+const seedPoem = () => seedTexts([...TEXTS, POEM]);
 
 /* ---------- registry: selector → behavioural test ---------- */
 const AFFORDANCES = [
   { sel: '.cat-item', does: 'opens that contemplation', test: async () => {
       await STATES.catalogue();
-      const titles = await ev(() => CONTEMPLATIONS.map(c => c.title));
+      const titles = TEXTS.map(t => t.title);
       for (let i = 0; i < titles.length; i++) {
         await STATES.catalogue();
         await tap(`.cat-item >> nth=${i}`);
@@ -159,6 +157,15 @@ const AFFORDANCES = [
       await STATES.read();
       const c = await center('#read'); await drag(c.x, c.y + 150, 0, -250);
       return await ev(() => document.getElementById('read').scrollTop > 50); } },
+  { sel: '#emptyAdd', does: 'on the first screen, starts adding a text', test: async () => {
+      await STATES['first-visit'](); await tap('#emptyAdd'); return await visible('editor') && await visible('edChoose'); } },
+  { sel: '#emptyExample', does: 'adds the example poem and opens it ready to memorize', test: async () => {
+      await STATES['first-visit'](); await tap('#emptyExample');
+      const opened = await visible('contemplation') && (await ev(() => document.getElementById('cTitle').textContent)) === 'Autopsicografia';
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
+      const verse = (await ev(() => Memorize.units[Memorize.index].text)) === 'O poeta é um fingidor.';
+      await tap('#backBtn');
+      return opened && verse && !(await visible('catEmpty')) && (await ev(() => document.querySelectorAll('.cat-item').length)) === 1; } },
   { sel: '#addBtn', does: 'opens the editor to add a text', test: async () => {
       await STATES.catalogue(); await tap('#addBtn'); return await visible('editor') && await visible('edChoose'); } },
   { sel: '#edBack', does: 'leaves the editor (to the catalogue, or back to the text being edited)', test: async () => {
@@ -214,7 +221,7 @@ const AFFORDANCES = [
       await STATES['editor-review'](); await tap('#edSave');
       const opened = await visible('contemplation');
       await tap('#backBtn');
-      return opened && /Os meus textos/i.test(await ev(() => document.getElementById('catList').textContent)); } },
+      return opened && (await ev(() => [...document.querySelectorAll('.cat-title')].map(t => t.textContent))).length === 3; } },
   { sel: '#edDiscard', does: 'discards the draft and starts again', test: async () => {
       await STATES['editor-review'](); await tap('#edDiscard'); return await visible('edChoose'); } },
   { sel: '#editText', does: 'opens the text in the editor', test: async () => {
@@ -272,6 +279,8 @@ const PATHS = [
   ['catalogue → text → preferences', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#settingsBtn')]],
   ['catalogue → own poem → preferences', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn')]],
   ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
+  ['first visit → example poem → preferences', () => STATES['first-visit'](), [() => tap('#emptyExample'), () => tap('#settingsBtn')]],
+  ['first visit → options → paste', () => STATES['first-visit'](), [() => tap('#emptyAdd'), () => tap('#edPaste')]],
 ];
 
 /* ---------- platform conventions ---------- */
@@ -375,6 +384,13 @@ function scanAffordances(selectors) {
   ({ ctx, page } = await openPage(browser, { width: 390, height: 760, touch: true, open: false,
     mock: { sample: { photos: { title: 'T', author: '', kind: 'poem', stanzas: [['Um verso']], doubts: [] }, paste: 'structure', delayMs: 1500 }, db: { writable: true } } }));
   cdp = await ctx.newCDPSession(page);
+  await ctx.addInitScript(fixture => {
+    const f = sessionStorage.getItem('__fresh');
+    if (f === null) return;
+    sessionStorage.removeItem('__fresh');
+    localStorage.clear();
+    localStorage.setItem('contemplacoes.texts.v1', f === '' ? JSON.stringify(fixture) : f);
+  }, TEXTS);
   const selectors = AFFORDANCES.map(a => a.sel);
 
   // ONLY=<text> runs just the behaviour checks and conventions whose name contains <text> (for debugging).

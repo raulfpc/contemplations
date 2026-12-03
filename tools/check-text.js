@@ -13,7 +13,7 @@ const SIZES = [[360, 640], [390, 760], [844, 390], [1280, 800]];
     const { ctx, page, errors } = await openPage(browser, { width: w, height: h, open: false });
     const res = await page.evaluate(() => {
       const out = [];
-      for (const c of CONTEMPLATIONS) {
+      for (const c of Library.all()) {
         const atoms = TextModel.atoms(c);
         // Same width test the app uses (see App.buildUnits).
         document.getElementById('catalogue').hidden = true;
@@ -80,7 +80,7 @@ const SIZES = [[360, 640], [390, 760], [844, 390], [1280, 800]];
   check(r.prose === JSON.stringify(['Uma linha que continua.', 'Outro parágrafo.']), 'prose: single line breaks are wrapping, blank lines separate paragraphs');
   check(r.local === 'poem', 'a pasted poem is recognised as a poem without Claude');
   // Sentences in the built-in contemplations: each ends at . ? ! (quotes may follow) or a paragraph end.
-  const sen = await pp.evaluate(() => CONTEMPLATIONS.map(c => {
+  const sen = await pp.evaluate(() => Library.all().map(c => {
     const as = TextModel.atoms(c), us = TextModel.units(as, 'sentence');
     const ends = us.every((u, k) => /[.?!…]["”’»)\]]*\.?$/u.test(u.text) || k === us.length - 1 || as[u.a1 + 1].para !== as[u.a1].para);
     return { id: c.id, n: us.length, ends, first: us[0].text, q: us.map(u => u.text).find(t => t.startsWith('Mantendo')) || '' };

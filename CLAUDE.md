@@ -5,10 +5,16 @@ Claude Artifact. The owner (GitHub `raulfpc`) uses it daily from the Claude mobi
 with eyes half closed. They peek at the screen, recite the next word mentally, then reveal it. It replaces covering a
 printed book with one hand.
 
-Since 2026-11-30 anyone who opens it can also **add their own texts** (a friend of the owner uses it for poems):
-from photographs (Claude transcribes them on the viewer's own account) or pasted text. Poems can be revealed
-**verse by verse** or **stanza by stanza**. The built-in contemplations stay curated in this repo; own texts live
-per person (see Store/Library below), never in the repo.
+Anyone who opens it can **add their own texts** (a friend of the owner uses it for poems): from photographs
+(Claude transcribes them on the viewer's own account) or pasted text. Poems can be revealed **verse by verse** or
+**stanza by stanza**, prose **sentence by sentence**.
+
+**Since 2026-12-01 the app ships with no built-in texts.** The owner wanted the link fully shareable, so his
+contemplations are now his own texts, in his private library in the artifact store
+(`data/users/<his id>/library/texts/<id>`), with the same ids, so his saved positions still apply. A first-time
+visitor sees a short three-step guide, "Adicionar o primeiro texto" and "Experimentar com um exemplo" (Pessoa's
+"Autopsicografia", public domain, `EXAMPLE` in the app). The repo keeps an exact copy of each of the owner's texts
+in `sources/<id>/text.json` (and `tools/fixtures/contemplations.json`, which the tests use).
 
 - **Live artifact:** https://claude.ai/artifact/PDXtrAH1Bn8z3TXtqrvWWG
 - **Source of truth:** `app/index.html`, published as-is. The Artifact publisher wraps it in the
@@ -17,9 +23,10 @@ per person (see Store/Library below), never in the repo.
 
 ## The usual task: add a contemplation from photos
 
-Use the project skill **`add-contemplation`** (`.claude/skills/add-contemplation/SKILL.md`). In short:
-transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at screenshots, publish to the
-**same URL**, then commit and push.
+The owner can do this himself in the app (`+` → Fotografias). When he asks Claude to do it, use the project skill
+**`add-contemplation`**: transcribe verbatim, write the text into **his** private library with `ArtifactData`
+(`collection: "data/users/me/library/texts"`; `me` resolves to the person Claude acts for, i.e. the owner), read
+it back and compare, keep a copy in `sources/<id>/`, then commit and push. No app change or republish is needed.
 
 ## Non-negotiables (from the owner)
 
@@ -52,13 +59,13 @@ transcribe verbatim, append to `CONTEMPLATIONS`, run `npm run check`, look at sc
 
 | Section | What it holds |
 |---|---|
-| 1. `CONTEMPLATIONS` | Built-in source data: `{ id, title, group, paragraphs: [string] }` (prose). |
+| 1. `CONTEMPLATIONS`, `EXAMPLE` | Built-in texts shown to everyone: **empty** by design. `EXAMPLE` = the poem the first screen offers. |
 | 2. `TextModel` | `atoms()` = original words, each with its `para` (stanza) and `line` (verse); punctuation-only tokens like `–` ride with the next word. `units(atoms, mode)` = what one step reveals: `word`, `smart` (short connectors joined to the next word, ≤ 3 atoms, never across a verse, only if it still renders ≥ 50% of base size), `line` (a verse), `stanza`, `sentence` (ends at . ? ! …, closing quotes may follow, or at a paragraph end). `fromEditable`/`toEditable`: blank line = stanza/paragraph; in a poem each line is a verse. |
 | 3. `Cloud`, `Store`, `Library` | `Cloud` resolves `{db, uid}` only if this viewer may write (owner, editor). `Store`: settings + positions in `localStorage['contemplacoes.v1']`, synced to `data/users/<uid>/state`. `Library`: the viewer's own texts `{id, title, author, kind: 'poem'|'prose', paragraphs, createdAt, updatedAt}` in `localStorage['contemplacoes.texts.v1']`, synced to `data/users/<uid>/library/texts/<id>`; deletions are tombstones. View-only visitors keep everything in their browser and the UI says so. |
 | 3b. `Importer` | Photos (collected as pages first, each downscaled to ≤ 2200 px) → `sample.json` with images (`modelTier: "complex"`): verbatim transcription + structure + `doubts` (kept only if they are ≤ 4 words actually in the text) + `notes` (Portuguese remarks for the reader). Headings are never stanzas; parts of other texts on the pages are left out. Paste → Claude may only decide verse/stanza breaks; the answer is accepted only if it has **exactly the same non-space characters** (line-end hyphens may be rejoined), else the paste is kept as is (`local()`). Always followed by a human review step. |
 | 4. `Memorize` | Reveal engine, two layouts: `track` (words/groups on one horizontal line, faded trail to the left) and `line`/`stanza`/`sentence` blocks (largest font that fits, bottom `--reserve` strip kept free for the hint and ↺, wrapped verses hang-indented in stanzas, previous block faded above). Future units are never created. |
 | 5. `bindGestures` | Pointer-event swipe: fires once per gesture as soon as it is clearly horizontal (34px), or on a quick flick. |
-| 6. `App` | Catalogue (sections "Os meus textos" / "Biblioteca" when own texts exist), text view, Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`; `cat` → `ed` (options) → `ed2` (paste or pages) → `ed3` (review); editing an own text: `c` → `ed` (its review). |
+| 6. `App` | Catalogue (a first-visit guide when there are no texts; sections only if built-in texts ever return), text view, Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`; `cat` → `ed` (options) → `ed2` (paste or pages) → `ed3` (review); editing an own text: `c` → `ed` (its review). |
 
 Position is saved as `through[id]` = index of the last revealed **atom**, not unit, so it survives grouping
 changes and rotation. Regrouping forces a unit boundary at `through`, so it never uncovers a hidden word.

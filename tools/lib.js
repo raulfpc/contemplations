@@ -22,7 +22,28 @@ function buildPreview(transform = h => h, name = 'preview.html') {
     '</head><body>';
   const file = path.join(OUT, name);
   fs.writeFileSync(file, skeleton + transform(fs.readFileSync(PAGE, 'utf8')) + '</body></html>');
-  return 'file://' + file;
+  return serverUrl() + name;
+}
+
+// The preview is served over http, like the real app (https). Opened as file://, Chromium sometimes
+// lost localStorage and history.state across a reload (2 in 20 runs; 0 in 20 over http), which made
+// reload checks flaky for reasons that have nothing to do with the app.
+let server = null, port = 0;
+function serverUrl() {
+  if (!server) {
+    const { execFileSync } = require('child_process');
+    // Find a free port synchronously, then serve OUT from a small static server in this process.
+    port = Number(execFileSync(process.execPath, ['-e',
+      "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"]).toString().trim());
+    server = require('http').createServer((req, res) => {
+      const f = path.join(OUT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
+      if (!f.startsWith(OUT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream', 'cache-control': 'no-store' });
+      fs.createReadStream(f).pipe(res);
+    }).listen(port, '127.0.0.1');
+    server.unref();
+  }
+  return `http://127.0.0.1:${port}/`;
 }
 
 async function launch() {
@@ -88,10 +109,15 @@ function mockClaude({ sample = false, db = false } = {}) {
   };
 }
 
-// Open the preview at a size, collect page errors, optionally open the first contemplation.
-//   seed: own texts placed in this browser's storage before load (e.g. [POEM])
+// The owner's two contemplations, exactly as in his library (extracted from the app on 2026-12-01).
+// The app ships with no built-in texts, so tests use these as the reader's own texts.
+const TEXTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'contemplations.json'), 'utf8'));
+
+// Open the preview at a size, collect page errors, optionally open the first text.
+//   seed: own texts placed in this browser's storage before load. Default: the two contemplations.
+//         [] = a first-time visitor with no texts; [...TEXTS, POEM] = add the test poem.
 //   mock: options for mockClaude, or null for no viewer at all
-async function openPage(browser, { width = 390, height = 760, scheme = 'light', touch = false, open = true, seed = null, mock = null } = {}) {
+async function openPage(browser, { width = 390, height = 760, scheme = 'light', touch = false, open = true, seed = TEXTS, mock = null } = {}) {
   const ctx = await browser.newContext({
     viewport: { width, height }, colorScheme: scheme, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1,
   });
@@ -116,4 +142,4 @@ function finish() {
   console.log('\nAll checks passed');
 }
 
-module.exports = { ROOT, PAGE, OUT, POEM, POEM_TEXT, buildPreview, launch, openPage, mockClaude, check, finish };
+module.exports = { ROOT, PAGE, OUT, POEM, POEM_TEXT, TEXTS, buildPreview, launch, openPage, mockClaude, check, finish };
