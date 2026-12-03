@@ -41,7 +41,6 @@ Build the document by program (never retype the text after transcribing it):
 {
   "id": "kebab-case-ascii-id",
   "title": "Título em português",
-  "group": "Escopo inicial",
   "author": "",
   "kind": "prose",
   "paragraphs": ["…", "…"],
@@ -52,7 +51,8 @@ Build the document by program (never retype the text after transcribing it):
 
 - `id`: stable forever, since saved positions are keyed by it.
 - `title`: the owner's title if they gave one; otherwise the book's section title.
-- `group`: an optional eyebrow, e.g. from the running header.
+- `group`: leave it out. The owner wants his texts to look exactly like ones he uploaded, labelled "Prosa" or
+  "Poema" by kind. Only add a group if he asks for one.
 - `kind`: `"poem"` if each verse should be its own line, in which case use `"\n"` between verses.
 - `paragraphs`: one string per printed paragraph or stanza.
 - `createdAt`: sets the order in the catalogue (book order).

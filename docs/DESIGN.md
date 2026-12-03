@@ -172,7 +172,7 @@ and left the editor, and `+` then reopened the empty paste box with no way back 
 
 The owner wanted to share the link without visitors getting his library.
 - **His texts moved.** His two contemplations were written by Claude straight into his private library
-  (`ArtifactData`, `data/users/me/library/texts/<id>`), with the same ids, titles, "Escopo inicial" group and
+  (`ArtifactData`, `data/users/me/library/texts/<id>`), with the same ids, titles and
   paragraphs, character for character. They were read back and compared by hash. `createdAt` keeps book order
   ahead of his later "Prece dos sete membros". `CONTEMPLATIONS` is now empty, so the page source carries no text
   of his.
@@ -183,3 +183,6 @@ The owner wanted to share the link without visitors getting his library.
   owner ruled out onboarding screens, and the in-context hints ("Desliza para revelar…") teach the gesture where
   it is used.
 - **End hint.** It is now "Fim do texto" / "Fim do poema" for everyone, since every text is the reader's own.
+- **Labels (2026-12-03).** The owner asked that his two texts look exactly as if he had uploaded them, so their
+  "Escopo inicial" group was removed from his library and from the copies in the repo. Own texts are labelled by
+  kind, and the catalogue now says **"Prosa"** (it said "Texto") to match the editor's Tipo control (Poema / Prosa).

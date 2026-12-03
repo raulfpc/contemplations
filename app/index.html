@@ -1337,7 +1337,7 @@ const App = (() => {
       b.dataset.id = c.id;
       const text = document.createElement("span");
       text.className = "cat-text";
-      const eyebrow = c.group || c.author || (isOwn(c) ? (kindOf(c) === "poem" ? "Poema" : "Texto") : "");
+      const eyebrow = c.group || c.author || (isOwn(c) ? (kindOf(c) === "poem" ? "Poema" : "Prosa") : "");
       if (eyebrow) { const g = document.createElement("span"); g.className = "cat-eyebrow"; g.textContent = eyebrow; text.append(g); }
       const t = document.createElement("span"); t.className = "cat-title"; t.textContent = c.title;
       const ex = document.createElement("span"); ex.className = "cat-excerpt";
