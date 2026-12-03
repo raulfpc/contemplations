@@ -6,7 +6,7 @@ const { launch, openPage, check, finish } = require('./lib');
 (async () => {
   const browser = await launch();
   const { ctx, page: p, errors } = await openPage(browser, { width: 390, height: 760, touch: true });
-  const id = await p.evaluate(() => CONTEMPLATIONS[0].id);
+  const id = await p.evaluate(() => Library.all()[0].id);
   const st = () => p.evaluate(() => ({
     i: Memorize.index,
     n: Memorize.units.length,
@@ -62,7 +62,7 @@ const { launch, openPage, check, finish } = require('./lib');
   await p.click('#modeRead'); await p.waitForTimeout(300);
   check(await p.evaluate(() => document.getElementById('memorize').hidden && !document.getElementById('read').hidden), 'reading mode shows the full text');
   const readText = await p.evaluate(() => [...document.querySelectorAll('#readText p')].map(e => e.textContent));
-  const src = await p.evaluate(() => CONTEMPLATIONS[0].paragraphs);
+  const src = await p.evaluate(() => Library.all()[0].paragraphs);
   check(JSON.stringify(readText) === JSON.stringify(src), 'reading mode uses the same source text');
   await p.click('#modeMem'); await p.waitForTimeout(300);
   check((await st()).i === afterKey, 'switching modes keeps the position');
@@ -125,7 +125,7 @@ const { launch, openPage, check, finish } = require('./lib');
   await p.waitForTimeout(400); s = await st();
   check(s.i === s.n - 1, `reaches the last unit: ${s.text}`);
   check(await p.evaluate(() => document.getElementById('nextBtn').disabled), 'next arrow disabled at the end');
-  check(await p.evaluate(() => document.getElementById('hint').textContent) === 'Fim da contemplação', 'end hint shown');
+  check(await p.evaluate(() => document.getElementById('hint').textContent) === 'Fim do texto', 'end hint shown');
 
   await p.click('#restartBtn'); await p.waitForTimeout(200);
   check((await st()).i === s.n - 1, 'first restart tap only arms it');

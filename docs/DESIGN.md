@@ -167,3 +167,19 @@ and left the editor, and `+` then reopened the empty paste box with no way back 
   last page goes back to the options.
 - **A general guard.** The bug survived because its test encoded the wrong expectation. The guard now walks
   whole paths and requires Back to return the exact reverse.
+
+## No built-in texts; a first-visit guide (2026-12-01)
+
+The owner wanted to share the link without visitors getting his library.
+- **His texts moved.** His two contemplations were written by Claude straight into his private library
+  (`ArtifactData`, `data/users/me/library/texts/<id>`), with the same ids, titles, "Escopo inicial" group and
+  paragraphs, character for character. They were read back and compared by hash. `createdAt` keeps book order
+  ahead of his later "Prece dos sete membros". `CONTEMPLATIONS` is now empty, so the page source carries no text
+  of his.
+- **First visit.** Three numbered steps (they are a real sequence): add a text, recite and reveal, choose the
+  rhythm. Then "Adicionar o primeiro texto" and "Experimentar com um exemplo", which adds Pessoa's
+  "Autopsicografia" and opens it verse by verse, so a newcomer feels the core interaction within one tap. In
+  landscape the steps and the actions sit side by side. There is no modal tour: guided tours get swiped past, the
+  owner ruled out onboarding screens, and the in-context hints ("Desliza para revelar…") teach the gesture where
+  it is used.
+- **End hint.** It is now "Fim do texto" / "Fim do poema" for everyone, since every text is the reader's own.

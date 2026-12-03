@@ -79,7 +79,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(await vis(p, 'catalogue'), 'A: Back after an edit goes to the catalogue (no stale editor layer)');
     check(/Guardados só neste dispositivo/.test(await txt(p, 'catList')), 'A: the catalogue says own texts are only on this device');
     // Delete
-    await p.tap('.cat-item >> nth=0'); await p.waitForTimeout(300);
+    await p.tap('.cat-item:has-text("Autopsicografia")'); await p.waitForTimeout(300);
     await p.tap('#settingsBtn'); await p.waitForTimeout(350);
     await p.tap('#deleteText'); await p.waitForTimeout(150);
     check(await vis(p, 'sheet') && /Toca outra vez/.test(await txt(p, 'deleteText')), 'A: the first tap on Apagar only asks');
@@ -123,7 +123,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(!(await vis(p, 'edLocal')), 'B: no "only on this device" note when texts sync');
     await p.tap('#edSave'); await p.waitForTimeout(500);
     const stored = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('__mockdb') || '{}')).filter(k => k.includes('/library/texts/')).length);
-    check(stored === 1, 'B: the saved text is in the private store (syncs to other devices)');
+    check(stored === 3, 'B: the saved text joins the reader\'s two others in the private store (syncs to other devices)');
     check(!/Guardados só neste dispositivo/.test(await txt(p, 'catList')), 'B: the catalogue does not claim local-only');
     // Paste a damaged poem (every verse separated by a blank line): Claude rebuilds stanzas.
     await back(p);
@@ -184,6 +184,24 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await p.reload(); await p.waitForTimeout(400);
     check(await txt(p, 'cTitle') !== '' && await vis(p, 'contemplation'), 'C: the visitor\'s poem is kept in this browser across reloads');
     check(errors.length === 0, 'C: no page errors ' + errors.join('; '));
+  }
+
+  /* ---------- D. closing the app right after saving ---------- */
+  for (const writable of [false, true]) {
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: PHOTO_RESULT, paste: 'structure', delayMs: 30 }, db: { writable } } });
+    await p.waitForTimeout(300);
+    await p.tap('#addBtn'); await p.waitForTimeout(250); await p.tap('#edPaste');
+    await p.fill('#edPasteArea', POEM_TEXT); await p.tap('#edPasteGo'); await p.waitForTimeout(300);
+    await p.fill('#edTitle', 'Guardado à pressa');
+    await p.tap('#edSave'); await p.waitForTimeout(50);
+    await p.reload(); await p.waitForTimeout(500);
+    const okD = await vis(p, 'contemplation') && await txt(p, 'cTitle') === 'Guardado à pressa';
+    if (!okD) console.log('   state:', JSON.stringify(await p.evaluate(() => ({ cat: !document.getElementById('catalogue').hidden, ed: !document.getElementById('editor').hidden, step: ['edChoose','edPasteStep','edReview'].find(i => !document.getElementById(i).hidden), title: document.getElementById('cTitle').textContent, hs: history.state, len: history.length, view: JSON.parse(localStorage.getItem('contemplacoes.v1') || '{}').view, texts: (JSON.parse(localStorage.getItem('contemplacoes.texts.v1')) || []).map(t => t.title) }))));
+    check(okD, `D: reloading 50 ms after saving keeps the new text, open (${writable ? 'synced' : 'this device only'})`);
+    await back(p);
+    check(await vis(p, 'catalogue'), `D: and Back from it goes to the catalogue (${writable ? 'synced' : 'this device only'})`);
+    check(errors.length === 0, 'D: no page errors ' + errors.join('; '));
   }
 
   await browser.close();

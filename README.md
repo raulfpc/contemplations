@@ -21,6 +21,9 @@ fade. It is the digital version of covering a book with your hand and uncovering
 
 ## Contemplations
 
+The app ships with no texts: everyone builds their own library. The owner's contemplations live in his private
+library, and exact copies are kept here:
+
 | Title | Source |
 |---|---|
 | Os perigos dos renascimentos inferiores | `sources/perigos-renascimentos-inferiores/` |

@@ -88,10 +88,15 @@ function mockClaude({ sample = false, db = false } = {}) {
   };
 }
 
-// Open the preview at a size, collect page errors, optionally open the first contemplation.
-//   seed: own texts placed in this browser's storage before load (e.g. [POEM])
+// The owner's two contemplations, exactly as in his library (extracted from the app on 2026-12-01).
+// The app ships with no built-in texts, so tests use these as the reader's own texts.
+const TEXTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'contemplations.json'), 'utf8'));
+
+// Open the preview at a size, collect page errors, optionally open the first text.
+//   seed: own texts placed in this browser's storage before load. Default: the two contemplations.
+//         [] = a first-time visitor with no texts; [...TEXTS, POEM] = add the test poem.
 //   mock: options for mockClaude, or null for no viewer at all
-async function openPage(browser, { width = 390, height = 760, scheme = 'light', touch = false, open = true, seed = null, mock = null } = {}) {
+async function openPage(browser, { width = 390, height = 760, scheme = 'light', touch = false, open = true, seed = TEXTS, mock = null } = {}) {
   const ctx = await browser.newContext({
     viewport: { width, height }, colorScheme: scheme, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1,
   });
@@ -116,4 +121,4 @@ function finish() {
   console.log('\nAll checks passed');
 }
 
-module.exports = { ROOT, PAGE, OUT, POEM, POEM_TEXT, buildPreview, launch, openPage, mockClaude, check, finish };
+module.exports = { ROOT, PAGE, OUT, POEM, POEM_TEXT, TEXTS, buildPreview, launch, openPage, mockClaude, check, finish };
