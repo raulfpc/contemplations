@@ -203,12 +203,23 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await p.tap('#edChat');
     const tab = await popup; await tab.waitForLoadState().catch(() => {});
     const clip = await p.evaluate(() => navigator.clipboard.readText());
-    check(tab.url() === 'https://claude.ai/new', `E: ${label}: it opens a new Claude chat in another tab`);
+    const q = new URL(tab.url()).searchParams.get('q');
+    check(tab.url().startsWith('https://claude.ai/new?q=') && q === clip, `E: ${label}: it opens a new Claude chat with the instructions written in the message box (?q=)`);
     check(/palavra por palavra/.test(clip) && /bloco de código/.test(clip) && /linha em branco entre estrofes/.test(clip),
       `E: ${label}: and copies the transcription instructions (verbatim rules, one code block, stanzas)`);
-    check(await vis(p, 'edChatHelp') && /Instruções copiadas/.test(await txt(p, 'edChatMsg')) && !(await vis(p, 'edChatPrompt')),
-      `E: ${label}: and says what to do next`);
+    check(await vis(p, 'edPasteStep') && await vis(p, 'edChatHelp') && /já estão escritas/.test(await txt(p, 'edChatMsg')) && /cola-o aqui/.test(await txt(p, 'edChatMsg')) && !(await vis(p, 'edChatPrompt')),
+      `E: ${label}: and the app waits in the paste box, saying what to do`);
     await tab.close();
+    // The chat's reply, copied from its code block and pasted here: straight to the review, all filled in.
+    const reply = '```\nTÍTULO: Autopsicografia\nTIPO: poema\n---\n' + POEM_TEXT + '\n```';
+    await p.evaluate(r => navigator.clipboard.writeText(r), reply);
+    await p.focus('#edPasteArea'); await p.keyboard.press('Control+V'); await p.waitForTimeout(400);
+    check(await vis(p, 'edReview') && await p.inputValue('#edTitle') === 'Autopsicografia' && await p.inputValue('#edText') === POEM_TEXT
+      && await p.evaluate(() => document.querySelector('#kindSeg button.on').dataset.value) === 'poem',
+      `E: ${label}: pasting the chat's reply opens the review with title, kind and text filled in`);
+    await p.tap('#edSave'); await p.waitForTimeout(400);
+    check(await vis(p, 'contemplation') && await txt(p, 'cTitle') === 'Autopsicografia' && await p.evaluate(() => Memorize.layout) === 'line',
+      `E: ${label}: and "Guardar" saves it as a poem, ready to memorize`);
     check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
   }
   {
@@ -221,7 +232,20 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     const popup = p.waitForEvent('popup'); await p.tap('#edChat'); (await popup).close();
     await p.waitForTimeout(200);
     const sel = await p.evaluate(() => { const t = document.getElementById('edChatPrompt'); return t.selectionEnd - t.selectionStart === t.value.length && /palavra por palavra/.test(t.value); });
-    check(await vis(p, 'edChatPrompt') && sel && /Não foi possível copiar/.test(await txt(p, 'edChatMsg')), 'E: if copying is refused, the instructions are shown selected, to copy by hand');
+    check(await vis(p, 'edChatPrompt') && sel && /copia-as daqui/.test(await txt(p, 'edChatMsg')), 'E: if copying is refused, the instructions are also shown selected, to copy by hand');
+    check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
+  }
+  {
+    // The reply typed or pasted without a paste event (e.g. dictated): "Continuar" recognises it too; prose stays prose.
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: false } });
+    await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(300); await p.tap('#edPaste');
+    await p.fill('#edPasteArea', 'TÍTULO: Sem título\nTIPO: prosa\n---\nUm parágrafo. Outra frase.\n\nSegundo parágrafo.');
+    await p.tap('#edPasteGo'); await p.waitForTimeout(300);
+    check(await vis(p, 'edReview') && await p.inputValue('#edTitle') === '' && await p.inputValue('#edText') === 'Um parágrafo. Outra frase.\n\nSegundo parágrafo.'
+      && await p.evaluate(() => document.querySelector('#kindSeg button.on').dataset.value) === 'prose', 'E: "Continuar" also recognises the reply ("Sem título" leaves the title empty, prose stays prose)');
+    await p.goBack(); await p.waitForTimeout(300);
+    await p.fill('#edPasteArea', POEM_TEXT); await p.tap('#edPasteGo'); await p.waitForTimeout(300);
+    check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT && await p.inputValue('#edTitle') === '', 'E: an ordinary paste still works as before');
     check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
   }
   {

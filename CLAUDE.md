@@ -91,11 +91,20 @@ Consequences:
   parts that use connected apps or Claude don't work", even for invited Editors. Such viewers also get no
   identity (`user.me().id` is null), exactly like a signed-out viewer, so the page cannot tell the two apart. The
   app then hides the photo option, and offers **"Transcrever fotografias no Claude"** in its place. That link
-  copies `CHAT_PROMPT` (the same verbatim rules, asking for the title apart and the text in one code block) and
-  opens `https://claude.ai/new` in a new tab; the reader attaches the photos there and pastes the reply into
-  "Colar texto". No prefilled-chat link is documented for web or mobile (only desktop `claude://claude.ai/new?q=`),
-  so the app copies instead. If copying fails, the instructions are shown selected, to copy by hand. Never mention
-  the photo feature to readers who can't have it. It is not about Free vs paid, and it doesn't depend on Claude Code or the API: `sample`
+  opens `https://claude.ai/new?q=<CHAT_PROMPT>` (the same verbatim rules, asking for the title apart and the
+  text in one code block). On Android it opened the Claude app with the text **written in the message box, not
+  sent** (owner's test, 2026-12-03), under a red "Use caution before sending" banner, deliberately left unexplained (the owner: people can read it and the prompt). This
+  is undocumented outside the desktop app (`claude://claude.ai/new?q=`), so the prompt is also copied to the
+  clipboard, and shown selected if copying fails. Tapping it also moves the app to the paste box (layer `ed2`),
+  waiting. `CHAT_PROMPT` asks for **one code block** in a fixed format (`TÍTULO: …` / `TIPO: poema|prosa` / `---` /
+  text). `parseChatReply` recognises it on paste (straight to the review) or on "Continuar", fills in title, kind
+  and text, and the reader only taps "Guardar". Never mention the photo feature to readers who can't have it.
+- **Data probably can't come back by link (being verified).** The owner asked for a return link carrying the text.
+  The artifact platform docs say pages receive only a plain `#name` from their URL, never a query string or
+  `#key=value`, and GitHub reports agree. The owner is testing it with the diagnostic artifact "Teste de endereço"
+  (https://claude.ai/artifact/USbGRL4ir3fuXLbQfxghFy). Until then: So the text comes back by
+  copy and paste, in the fixed format above. A return link could also open the app in another browser or app,
+  where a visitor's local library is a different one. It is not about Free vs paid, and it doesn't depend on Claude Code or the API: `sample`
   runs on the viewer's claude.ai account, when the platform allows it. Verified 2026-12-03 with a second personal
   account.
 - Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it.

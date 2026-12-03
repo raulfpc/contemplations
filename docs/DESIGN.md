@@ -208,3 +208,13 @@ The owner wanted to share the link without visitors getting his library.
   for the desktop app (`claude://claude.ai/new?q=`), and the web form reportedly stopped working. A button relying
   on it would be a faux affordance. The first-visit step 1 says "Cola o texto (ou transcreve fotografias com a
   ajuda do Claude)" for these readers.
+- **The chat link prefills (2026-12-03).** The owner tested `https://claude.ai/new?q=…` on Android: it opened the
+  Claude app with the text in the message box, not sent, under a red "Use caution before sending" banner. The
+  option now opens that link with the instructions (a link of about 1,700 characters), so the reader only attaches
+  the photos and sends. The banner is deliberately not explained: people can read it, and the prompt, for themselves. The clipboard copy stays as a safety net, because the
+  parameter is undocumented outside the desktop app.
+- **Back from the chat, ready to save (2026-12-03).** The owner wanted Claude to answer with a link back to the
+  app carrying the text, title and kind. According to the platform docs, artifact pages receive only a plain
+  `#name`, never a query string or data in the hash (the owner is checking this on his phone). So the chat answers with one code block in a fixed format (`TÍTULO:`, `TIPO:`,
+  `---`, text). When the chat link is tapped, the app is already waiting in the paste box. Pasting the block opens
+  the review with everything filled in, and the reader only taps "Guardar". An ordinary paste works as before.

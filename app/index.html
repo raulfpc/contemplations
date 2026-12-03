@@ -489,17 +489,12 @@ a.ed-option { color: inherit; text-decoration: none; }
         </button>
         <a class="ed-option" id="edChat" href="https://claude.ai/new" target="_blank" rel="noopener" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-          <span><strong>Transcrever fotografias no Claude</strong><small>Copia as instruções e abre uma conversa nova no Claude. Lá, cola-as, junta as fotografias das páginas e envia. Depois cola aqui o texto da resposta.</small></span>
+          <span><strong>Transcrever fotografias no Claude</strong><small>Abre uma conversa nova no Claude com as instruções já escritas. Junta as fotografias das páginas e envia. Depois cola aqui a resposta.</small></span>
         </a>
         <button class="ed-option" id="edPaste">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><path d="M9 5.5H6V20h12V5.5h-3"/><path d="M9 11h6M9 14.5h6"/></svg>
           <span><strong>Colar texto</strong><small id="edPasteDesc">Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados.</small></span>
         </button>
-        <div class="ed-chat-help" id="edChatHelp" hidden>
-          <p id="edChatMsg"></p>
-          <label class="ed-label" for="edChatPrompt" id="edChatPromptLabel" hidden>Instruções para o Claude</label>
-          <textarea id="edChatPrompt" rows="9" readonly hidden></textarea>
-        </div>
         <p class="ed-error" id="edChooseError" role="alert"></p>
         <input type="file" id="edFile" accept="image/*" multiple hidden>
       </div>
@@ -514,6 +509,11 @@ a.ed-option { color: inherit; text-decoration: none; }
         <button class="btn primary" id="edReadPages">Ler as páginas</button>
       </div>
       <div class="ed-step" id="edPasteStep" hidden>
+        <div class="ed-chat-help" id="edChatHelp" hidden>
+          <p id="edChatMsg"></p>
+          <label class="ed-label" for="edChatPrompt" id="edChatPromptLabel" hidden>Instruções para o Claude</label>
+          <textarea id="edChatPrompt" rows="9" readonly hidden></textarea>
+        </div>
         <label class="ed-label" for="edPasteArea">Texto</label>
         <textarea id="edPasteArea" rows="12" placeholder="Cola aqui o texto, com as quebras de linha dos versos." lang="pt"></textarea>
         <p class="ed-error" id="edPasteError" role="alert"></p>
@@ -1682,7 +1682,7 @@ const App = (() => {
       if (label) { const b = document.createElement("strong"); b.textContent = label + " "; p.append(b); }
       p.append(text); box.append(p);
     };
-    if (r.how === "photos") note("Confere o texto com as fotografias antes de guardar.");
+    if (r.how === "photos" || r.how === "chat") note("Confere o texto com as fotografias antes de guardar.");
     if (r.how === "claude") note("Os versos e as estrofes foram organizados automaticamente, sem mudar nenhuma palavra. Confere-os.");
     if (r.doubts && r.doubts.length) note(r.doubts.join(", "), "Palavras a confirmar:");
     for (const n of r.notes || []) note(n);
@@ -1713,15 +1713,33 @@ Regras:
 - Se for um poema: um verso por linha, mesmo que na página um verso longo continue na linha seguinte, e uma linha em branco entre estrofes.
 - Se for prosa: um parágrafo por linha e uma linha em branco entre parágrafos.
 
-Responde assim:
-1. Na primeira linha, o título (ou "Sem título").
-2. Depois, todo o texto num único bloco de código, sem o título, para eu o poder copiar.
-3. No fim, numa lista curta, as palavras que não conseguiste ler com certeza, se houver.`;
+Responde com um único bloco de código, exatamente neste formato e sem mais nada dentro dele:
+
+TÍTULO: o título, ou Sem título
+TIPO: poema ou prosa
+---
+o texto completo
+
+Depois do bloco, numa lista curta, as palavras que não conseguiste ler com certeza, se houver.`;
+
+  // The reply the chat gives back (see CHAT_PROMPT): title, kind and text, ready for the review.
+  function parseChatReply(raw) {
+    const t = String(raw).replace(/\r\n?/g, "\n").trim().replace(/^```[^\n]*\n/, "").replace(/\n```\s*$/, "").trim();
+    const m = t.match(/^T[ÍI]TULO:[ \t]*(.*)\nTIPO:[ \t]*(poema|prosa)[ \t]*\n-{3,}[ \t]*\n([\s\S]*\S)/i);
+    if (!m) return null;
+    const title = m[1].trim();
+    return { title: /^sem t[íi]tulo$/i.test(title) ? "" : title, author: "", kind: /poema/i.test(m[2]) ? "poem" : "prose",
+      text: m[3].replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(), doubts: [], how: "chat" };
+  }
+  // claude.ai/new?q= opens a new chat with the text written in the message box, not sent (tested by the
+  // owner on Android, 2026-12-03; undocumented outside the desktop app). The instructions are also copied,
+  // in case a client ignores q.
+  const CHAT_URL = "https://claude.ai/new?q=" + encodeURIComponent(CHAT_PROMPT);
   function chatHelp(copied) {
     $("edChatHelp").hidden = false;
     $("edChatMsg").textContent = copied
-      ? "Instruções copiadas. No Claude, cola-as na caixa de mensagem, junta as fotografias e envia. Depois copia o texto da resposta, volta aqui e escolhe “Colar texto”."
-      : "Não foi possível copiar automaticamente. Copia estas instruções, cola-as no Claude, junta as fotografias e envia. Depois copia o texto da resposta e escolhe “Colar texto”.";
+      ? "No Claude, as instruções já estão escritas: junta as fotografias (botão +) e envia. Depois copia o bloco da resposta e cola-o aqui. Se as instruções não aparecerem no Claude, cola-as lá: também ficaram copiadas."
+      : "No Claude, as instruções devem aparecer já escritas: junta as fotografias e envia. Se não aparecerem, copia-as daqui e cola-as lá. Depois copia o bloco da resposta e cola-o aqui.";
     const ta = $("edChatPrompt");
     ta.value = CHAT_PROMPT;
     ta.hidden = $("edChatPromptLabel").hidden = copied;
@@ -1804,9 +1822,15 @@ Responde assim:
       edError(FAIL[e && e.code] || "Não foi possível ler as páginas. Tenta outra vez, com fotografias mais nítidas.", "edPagesError");
     } finally { if (ed.abort === ac) ed.abort = null; }
   }
+  function reviewChatReply(r) {
+    if (layer() === "ed2") pushLayer("ed3");
+    review(r);
+  }
   async function onPasteGo() {
     const raw = $("edPasteArea").value;
     if (!raw.trim()) { edError("Cola primeiro o texto no campo acima.", "edPasteError"); return; }
+    const fromChat = parseChatReply(raw);
+    if (fromChat) { edError("", "edPasteError"); reviewChatReply(fromChat); return; }
     edError("", "edPasteError");
     const ac = new AbortController(); ed.abort = ac;
     if (await Importer.available()) working("A organizar versos e estrofes…");
@@ -1861,18 +1885,31 @@ Responde assim:
     $("edFile").addEventListener("change", e => { const f = e.target.files; addPages(f ? [...f] : []); e.target.value = ""; });
     $("edAddPage").addEventListener("click", () => $("edFile").click());
     $("edReadPages").addEventListener("click", onReadPages);
+    $("edChat").href = CHAT_URL;
     $("edChat").addEventListener("click", () => {
+      // The chat opens in another tab; here, wait in the paste box for its reply.
+      ed.src = "paste";
+      $("edPasteArea").placeholder = "Cola aqui a resposta do Claude.";
+      if (layer() === "ed") pushLayer("ed2");
+      step("edPasteStep");
       try {
         const p = navigator.clipboard && navigator.clipboard.writeText(CHAT_PROMPT);
         if (p) p.then(() => chatHelp(true), () => chatHelp(false)); else chatHelp(false);
       } catch (e) { chatHelp(false); }
     });
     $("edPaste").addEventListener("click", () => {
+      $("edChatHelp").hidden = true;
+      $("edPasteArea").placeholder = "Cola aqui o texto, com as quebras de linha dos versos.";
       ed.src = "paste";
       if (layer() === "ed") pushLayer("ed2");
       step("edPasteStep"); $("edPasteArea").focus();
     });
     $("edPasteGo").addEventListener("click", onPasteGo);
+    // A reply from the Claude chat goes straight to the review as soon as it is pasted.
+    $("edPasteArea").addEventListener("paste", () => setTimeout(() => {
+      const r = parseChatReply($("edPasteArea").value);
+      if (r && ed.step === "edPasteStep") reviewChatReply(r);
+    }, 0));
     $("edCancel").addEventListener("click", onCancelWork);
     $("edSave").addEventListener("click", onSave);
     $("edDiscard").addEventListener("click", () => {

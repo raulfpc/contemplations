@@ -178,11 +178,11 @@ const AFFORDANCES = [
       const verse = (await ev(() => Memorize.units[Memorize.index].text)) === 'O poeta é um fingidor.';
       await tap('#backBtn');
       return opened && verse && !(await visible('catEmpty')) && (await ev(() => document.querySelectorAll('.cat-item').length)) === 1; } },
-  { sel: '#edChat', does: 'copies the transcription instructions and opens a new Claude chat', test: async () => {
+  { sel: '#edChat', does: 'opens a new Claude chat with the instructions written in (?q=), and copies them too', test: async () => {
       await STATES['editor-chat']();
       const url = await clickChat();
       const clip = await ev(() => navigator.clipboard.readText());
-      return url === 'https://claude.ai/new' && /palavra por palavra/.test(clip) && await visible('edChatHelp'); } },
+      return url.startsWith('https://claude.ai/new?q=') && new URL(url).searchParams.get('q') === clip && /palavra por palavra/.test(clip) && await visible('edChatHelp'); } },
   { sel: '#edChatPrompt', does: 'if copying fails, holds the instructions, selected, to copy by hand', test: async () => {
       await STATES['editor-chat-fallback']();
       return await visible('edChatPrompt') && (await ev(() => { const t = document.getElementById('edChatPrompt');
@@ -302,6 +302,7 @@ const PATHS = [
   ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
   ['first visit → example poem → preferences', () => STATES['first-visit'](), [() => tap('#emptyExample'), () => tap('#settingsBtn')]],
   ['first visit → options → paste', () => STATES['first-visit'](), [() => tap('#emptyAdd'), () => tap('#edPaste')]],
+  ['options → Claude chat (waits in the paste box)', () => fresh(PREVIEW, '', { nosample: true }), [() => tap('#addBtn'), () => clickChat()]],
 ];
 
 /* ---------- platform conventions ---------- */
