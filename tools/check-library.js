@@ -188,8 +188,8 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
 
   /* ---------- E. inside Claude, but photo reading not offered ---------- */
   for (const [label, mock, re] of [
-    ['signed out', { sample: false, db: false, user: false }, /inicia sessão/],
-    ['another account, Claude not offered', { sample: false, db: { writable: false } }, /não está disponível para esta conta/],
+    ['signed out', { sample: false, db: false, user: false }, /só funciona para quem a criou.*cola aqui o texto/],
+    ['another account, Claude not offered', { sample: false, db: { writable: false } }, /só funciona para quem a criou.*cola aqui o texto/],
   ]) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock });
     await p.waitForTimeout(300);

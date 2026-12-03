@@ -485,7 +485,7 @@ svg { display: block; }
         </button>
         <button class="ed-option" id="edPaste">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><path d="M9 5.5H6V20h12V5.5h-3"/><path d="M9 11h6M9 14.5h6"/></svg>
-          <span><strong>Colar texto</strong><small>Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados.</small></span>
+          <span><strong>Colar texto</strong><small id="edPasteDesc">Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados.</small></span>
         </button>
         <p class="ed-note" id="edChooseNote" hidden>Para ler fotografias, abre esta página no Claude com a tua conta.</p>
         <p class="ed-error" id="edChooseError" role="alert"></p>
@@ -1635,6 +1635,9 @@ const App = (() => {
       photoMax = l ? l.maxCount : 0;
       if (l) $("edFile").accept = l.mediaTypes.join(",");
       $("edChooseNote").textContent = PHOTO_WHY[why] || "";
+      // Without Claude, verses and stanzas come from the pasted line breaks: say so, promise nothing more.
+      $("edPasteDesc").textContent = l ? "Cola o texto copiado de outro lado. Os versos e as estrofes ficam organizados."
+        : "Cola o texto copiado de outro lado. Cada linha é um verso; uma linha em branco separa estrofes.";
       $("edChooseNote").hidden = !!l;
     });
   }
@@ -1687,11 +1690,15 @@ const App = (() => {
       : "Uma linha em branco separa parágrafos.";
   }
   // Why the photo option is missing, in the reader's terms.
+  const SHARED_NO_PHOTOS = "Numa página partilhada, ler fotografias com o Claude só funciona para quem a criou. " +
+    "Em alternativa, pede ao Claude numa conversa que transcreva as tuas fotografias palavra por palavra e cola aqui o texto.";
   const PHOTO_WHY = {
     viewer: "Para ler fotografias, abre esta página no Claude, no navegador ou na aplicação.",
-    signedout: "Para ler fotografias, inicia sessão no Claude. Colar texto funciona sem sessão.",
-    claude: "A leitura de fotografias pelo Claude não está disponível para esta conta nesta página. Podes colar o texto.",
-    images: "A leitura de fotografias não está disponível aqui. Podes colar o texto.",
+    // A shared page can't tell "signed out" from "another account": claude.ai gives neither an identity here,
+    // and runs Claude only for the page's owner (Help Center, "Share artifacts"). So one honest message.
+    signedout: SHARED_NO_PHOTOS,
+    claude: SHARED_NO_PHOTOS,
+    images: SHARED_NO_PHOTOS,
   };
   const FAIL = {
     not_granted: "Para ler fotografias, a aplicação precisa da tua autorização para usar o Claude.",

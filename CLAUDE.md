@@ -85,8 +85,15 @@ Consequences:
   without `url`: that would create a second artifact.
 - Who can save what: public-link visitors from outside the owner's account hold `view` and can never write the
   store, so their own texts stay in their browser. To give a friend synced texts, the owner invites them by email
-  as **Editor** in the Share menu (that also lets them publish changes). Reading photos needs the viewer signed in
-  to Claude; it uses their own usage and asks their consent once.
+  as **Editor** in the Share menu (that also lets them publish changes).
+- **Who can use Claude inside the page (photo reading, paste structuring): only the owner.** Help Center, "Share
+  artifacts": on Pro/Max/Ultra, "outside your organization" means anyone other than the owner, and for them "the
+  parts that use connected apps or Claude don't work", even for invited Editors. Such viewers also get no
+  identity (`user.me().id` is null), exactly like a signed-out viewer, so the page cannot tell the two apart. The
+  app then hides the photo option, says why, and suggests asking Claude in a chat to transcribe the photos and
+  pasting the result. It is not about Free vs paid, and it doesn't depend on Claude Code or the API: `sample`
+  runs on the viewer's claude.ai account, when the platform allows it. Verified 2026-12-03 with a second personal
+  account.
 - Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it.
 
 ## Validation loop (mandatory, not optional)

@@ -193,3 +193,10 @@ The owner wanted to share the link without visitors getting his library.
   null `sample` is asked again on the next visit to the editor, so signing in is picked up. Whether claude.ai
   offers `sample` to viewers from other accounts on a public link is the platform's decision, and the docs don't
   say; the `claude` message is what such a viewer sees.
+- **Confirmed (2026-12-03): only the owner can use Claude here.** A second personal account saw "inicia sessão"
+  while signed in, because the platform gives viewers from other accounts no identity and no Claude. The
+  Help Center confirms that Claude-powered parts of a shared artifact don't work for anyone outside the owner's
+  organization (on individual plans, anyone but the owner), invited Editors included. The note now says this in
+  one honest message, with a workaround: transcribe the photos in a Claude chat and paste the text. Without Claude,
+  "Colar texto" no longer promises automatic organisation: it says that each line is a verse and a blank line
+  separates stanzas.
