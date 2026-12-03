@@ -882,10 +882,21 @@ const Importer = (() => {
     catch (e) { return null; }
   })());
 
-  async function photoLimits() {
+  async function photoLimits() { return (await photoStatus()).limits; }
+  // Whether this view can have Claude read photographs, and if not, why (shown to the reader):
+  // "viewer" = not inside Claude at all; "signedout" = no Claude account in this view;
+  // "claude" = Claude isn't offered to this account on this page; "images" = no image reading here.
+  async function photoStatus() {
+    if (!window.claude || typeof window.claude.use !== "function") return { limits: null, why: "viewer" };
     const s = await sampler();
-    if (!s) return null;
-    try { const l = await s.limits(); return l && l.images ? l.images : null; } catch (e) { return null; }
+    if (!s) {
+      sp = null; // ask again next time (e.g. after signing in)
+      let signedIn = true;
+      try { const u = await window.claude.use("user"); const me = u && await u.me(); signedIn = !!(me && me.id); } catch (e) {}
+      return { limits: null, why: signedIn ? "claude" : "signedout" };
+    }
+    try { const l = await s.limits(); return l && l.images ? { limits: l.images, why: "" } : { limits: null, why: "images" }; }
+    catch (e) { return { limits: null, why: "images" }; }
   }
 
   const squash = s => String(s).replace(/\s+/g, "");
@@ -969,7 +980,7 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
     return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts, notes: r.notes, how: "photos" };
   }
 
-  return { photoLimits, fromPaste, fromPhotos, local, available: async () => !!(await sampler()) };
+  return { photoLimits, photoStatus, fromPaste, fromPhotos, local, available: async () => !!(await sampler()) };
 })();
 
 /* =====================================================================
@@ -1619,10 +1630,11 @@ const App = (() => {
         else showSource();
       } else step("edChoose");
     }
-    Importer.photoLimits().then(l => {
+    Importer.photoStatus().then(({ limits: l, why }) => {
       $("edPhotos").hidden = !l;
       photoMax = l ? l.maxCount : 0;
       if (l) $("edFile").accept = l.mediaTypes.join(",");
+      $("edChooseNote").textContent = PHOTO_WHY[why] || "";
       $("edChooseNote").hidden = !!l;
     });
   }
@@ -1674,6 +1686,13 @@ const App = (() => {
       ? "Cada linha é um verso. Uma linha em branco separa estrofes."
       : "Uma linha em branco separa parágrafos.";
   }
+  // Why the photo option is missing, in the reader's terms.
+  const PHOTO_WHY = {
+    viewer: "Para ler fotografias, abre esta página no Claude, no navegador ou na aplicação.",
+    signedout: "Para ler fotografias, inicia sessão no Claude. Colar texto funciona sem sessão.",
+    claude: "A leitura de fotografias pelo Claude não está disponível para esta conta nesta página. Podes colar o texto.",
+    images: "A leitura de fotografias não está disponível aqui. Podes colar o texto.",
+  };
   const FAIL = {
     not_granted: "Para ler fotografias, a aplicação precisa da tua autorização para usar o Claude.",
     sampling_disabled: "O Claude não está disponível nesta conta.",

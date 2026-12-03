@@ -34,7 +34,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     const { page: p, errors } = await openPage(browser, { open: false, touch: true });
     await p.tap('#addBtn'); await p.waitForTimeout(300);
     check(await vis(p, 'editor') && await vis(p, 'edChoose'), 'A: + opens the editor at the choice step');
-    check(!(await vis(p, 'edPhotos')) && await vis(p, 'edChooseNote'), 'A: without Claude, the photo option is hidden and the reason is shown');
+    check(!(await vis(p, 'edPhotos')) && /abre esta página no Claude/.test(await txt(p, 'edChooseNote')), 'A: outside Claude, the photo option is hidden and the reason says to open it in Claude');
     await p.tap('#edPaste'); await p.waitForTimeout(200);
     check(await vis(p, 'edPasteStep') && await p.evaluate(() => document.activeElement.id) === 'edPasteArea', 'A: "Colar texto" opens the paste box, focused');
     await p.tap('#edPasteGo'); await p.waitForTimeout(150);
@@ -184,6 +184,18 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await p.reload(); await p.waitForTimeout(400);
     check(await txt(p, 'cTitle') !== '' && await vis(p, 'contemplation'), 'C: the visitor\'s poem is kept in this browser across reloads');
     check(errors.length === 0, 'C: no page errors ' + errors.join('; '));
+  }
+
+  /* ---------- E. inside Claude, but photo reading not offered ---------- */
+  for (const [label, mock, re] of [
+    ['signed out', { sample: false, db: false, user: false }, /inicia sessão/],
+    ['another account, Claude not offered', { sample: false, db: { writable: false } }, /não está disponível para esta conta/],
+  ]) {
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock });
+    await p.waitForTimeout(300);
+    await p.tap('#addBtn'); await p.waitForTimeout(400);
+    check(!(await vis(p, 'edPhotos')) && re.test(await txt(p, 'edChooseNote')), `E: ${label}: no photo option, and the reason shown is the right one`);
+    check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
   }
 
   /* ---------- D. closing the app right after saving ---------- */

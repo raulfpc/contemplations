@@ -61,8 +61,8 @@ const POEM = {
 // A stand-in for the claude.ai viewer (window.claude), injected before the page runs.
 //   sample: false | { photos: result | {error: code}, paste: 'structure' | 'alter' | {error}, delayMs }
 //   db:     false | { writable: true|false }   (an in-memory private store that survives reloads)
-function mockClaude({ sample = false, db = false } = {}) {
-  return ({ sample, db }) => {
+function mockClaude({ sample = false, db = false, user = true } = {}) {
+  return ({ sample, db, user: signedIn = true }) => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const reject = (code) => Promise.reject({ code, message: code });
     const sampleFn = sample && Object.assign(async () => ({ text: '' }), {
@@ -104,7 +104,9 @@ function mockClaude({ sample = false, db = false } = {}) {
       },
     });
     const dbApi = db && { doc: docRef, collection: colRef };
-    const user = db && { id: async () => 'u_test', isOwner: async () => !!db.writable, canEdit: async () => !!db.writable, can: async () => !!db.writable };
+    const writable = !!(db && db.writable);
+    const user = { id: async () => (signedIn ? 'u_test' : null), me: async () => ({ id: signedIn ? 'u_test' : null, name: '' }),
+      isOwner: async () => writable, canEdit: async () => writable, can: async () => writable };
     window.claude = { use: async (name) => (name === 'sample' ? sampleFn || null : name === 'db' ? dbApi || null : name === 'user' ? user || null : null) };
   };
 }

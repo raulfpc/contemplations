@@ -186,3 +186,10 @@ The owner wanted to share the link without visitors getting his library.
 - **Labels (2026-12-03).** The owner asked that his two texts look exactly as if he had uploaded them, so their
   "Escopo inicial" group was removed from his library and from the copies in the repo. Own texts are labelled by
   kind, and the catalogue now says **"Prosa"** (it said "Texto") to match the editor's Tipo control (Poema / Prosa).
+- **Why photos are unavailable (2026-12-03).** In a private window the owner saw no photo option, signed out and
+  then signed in with a second account. The note used to say "open this page in Claude with your account" whatever
+  the cause. It now names the cause the page actually sees: not inside Claude (`viewer`), no account in this view
+  (`signedout`), Claude not offered to this account on this page (`claude`), or no image reading (`images`). A
+  null `sample` is asked again on the next visit to the editor, so signing in is picked up. Whether claude.ai
+  offers `sample` to viewers from other accounts on a public link is the platform's decision, and the docs don't
+  say; the `claude` message is what such a viewer sees.
