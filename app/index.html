@@ -895,6 +895,15 @@ const Importer = (() => {
   })());
 
   async function photoLimits() { return (await photoStatus()).limits; }
+  // The most capable model family this view accepts, else the everyday one. No model is named:
+  // the platform maps the family to a model on the viewer's own plan (Free plans may lack "complex").
+  async function tier(s, want) {
+    let tiers = null;
+    try { const l = await s.limits(); tiers = l && Array.isArray(l.modelTiers) ? l.modelTiers : null; } catch (e) {}
+    if (!tiers) return want;
+    for (const t of want === "complex" ? ["complex", "default"] : [want, "default"]) if (tiers.includes(t)) return t;
+    return undefined;
+  }
   // Whether this view can have Claude read photographs, and if not, why (shown to the reader):
   // "viewer" = not inside Claude at all; "signedout" = no Claude account in this view;
   // "claude" = Claude isn't offered to this account on this page; "images" = no image reading here.
@@ -975,7 +984,7 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
     const s = await sampler();
     if (!s) return fallback;
     let r = null;
-    try { r = shape(await s.json(PASTE + raw, { modelTier: "default", signal })); }
+    try { r = shape(await s.json(PASTE + raw, { modelTier: await tier(s, "default"), signal })); }
     catch (e) { if (e && e.code === "cancelled") throw e; return fallback; }
     if (!r || !sameText(raw, r)) return fallback;
     return { title: r.title, author: "", kind: r.kind, text: editable(r.kind, r.stanzas), doubts: [], how: "claude" };
@@ -984,7 +993,7 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
   async function fromPhotos(files, signal) {
     const s = await sampler();
     if (!s) throw { code: "not_granted" };
-    const r = shape(await s.json(PHOTOS, { images: [...files], modelTier: "complex", signal }));
+    const r = shape(await s.json(PHOTOS, { images: [...files], modelTier: await tier(s, "complex"), signal }));
     if (!r) throw { code: "empty_completion" };
     // Doubts must be words that are really in the transcription; anything else is not a word to check.
     const body = r.stanzas.flat().join(" ");
@@ -1752,7 +1761,14 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     session_expired: "Inicia sessão no Claude outra vez e tenta de novo.",
     image_rejected: "Uma das fotografias não pôde ser lida. Tenta outra fotografia, mais nítida ou mais pequena.",
     prompt_too_large: "São fotografias a mais de uma vez. Tenta com menos páginas.",
+    invalid_json: "A resposta do Claude veio incompleta. Tenta outra vez; se voltar a falhar, lê menos páginas de cada vez.",
+    upstream_error: "A ligação ao Claude falhou. Tenta outra vez.",
+    empty_completion: "O Claude não devolveu nenhum texto. Tenta outra vez, com fotografias mais nítidas.",
+    refused: "O Claude não quis transcrever estas páginas.",
+    images_unavailable: "Nesta conta o Claude não pode ler fotografias aqui. Cola o texto em vez disso.",
   };
+  // Unknown failures carry their code, small, so a screenshot says what happened.
+  const failText = e => FAIL[e && e.code] || ("Não foi possível ler as páginas. Tenta outra vez, com fotografias mais nítidas." + (e && e.code ? ` (${e.code})` : ""));
   // Pages are collected first (one photo at a time from the camera, or several from the
   // gallery), then read together, so a text that spans pages arrives whole.
   function addPages(files) {
@@ -1791,16 +1807,16 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     $("edReadPages").textContent = pages.length > 1 ? `Ler as ${pages.length} páginas` : "Ler a página";
   }
   // Phone photos are large: send each page at most 2200 px on its long side, upright.
-  async function shrink(file, max = 2200) {
+  async function shrink(file, max = 2200, q = 0.88) {
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
       const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      if (k === 1 && file.size < 1.5e6) { if (bmp.close) bmp.close(); return file; }
+      if (k === 1 && file.size < 1.5e6 && q >= 0.88) { if (bmp.close) bmp.close(); return file; }
       const c = document.createElement("canvas");
       c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
       if (bmp.close) bmp.close();
-      return await new Promise(res => c.toBlob(b => res(b || file), "image/jpeg", 0.88));
+      return await new Promise(res => c.toBlob(b => res(b || file), "image/jpeg", q));
     } catch (e) { return file; }
   }
   async function onReadPages() {
@@ -1809,7 +1825,14 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     const ac = new AbortController(); ed.abort = ac;
     working(pages.length > 1 ? `A ler ${pages.length} páginas…` : "A ler a página…");
     try {
-      const blobs = await Promise.all(pages.map(pg => shrink(pg.file)));
+      let blobs = await Promise.all(pages.map(pg => shrink(pg.file)));
+      // Some views accept fewer bytes per call: make the pages smaller until they fit (text stays legible).
+      const lim = await Importer.photoLimits().catch(() => null);
+      const room = lim && lim.maxInputBytes, size = () => blobs.reduce((n, b) => n + (b.size || 0), 0);
+      for (const [px, q] of [[1800, 0.85], [1500, 0.8], [1200, 0.75]]) {
+        if (!room || size() <= room * 0.95) break;
+        blobs = await Promise.all(pages.map(pg => shrink(pg.file, px, q)));
+      }
       if (ac.signal.aborted) return;
       const r = await Importer.fromPhotos(blobs, ac.signal);
       if (ac.signal.aborted) return;
@@ -1819,7 +1842,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     } catch (e) {
       if (ac.signal.aborted || (e && e.code === "cancelled")) return;
       step("edPagesStep");
-      edError(FAIL[e && e.code] || "Não foi possível ler as páginas. Tenta outra vez, com fotografias mais nítidas.", "edPagesError");
+      if (window.console) console.warn("Leitura das páginas falhou:", e && e.code, e && e.message);
+      edError(failText(e), "edPagesError");
     } finally { if (ed.abort === ac) ed.abort = null; }
   }
   function reviewChatReply(r) {

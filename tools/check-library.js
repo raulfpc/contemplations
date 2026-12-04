@@ -254,6 +254,47 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(await vis(p, 'edPhotos') && !(await vis(p, 'edChat')), 'E: the owner, who has photo reading, sees "Fotografias" and not the chat option');
   }
 
+  /* ---------- F. a Free plan: no "complex" model family, fewer bytes per call ---------- */
+  {
+    // A photo of noise compresses badly: a large page, like a phone photo of print.
+    const W = 1600, raw = Buffer.alloc(W * (W * 3 + 1));
+    let x = 2463534242; for (let i = 0; i < raw.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; raw[i] = x & 255; }
+    for (let r = 0; r < W; r++) raw[r * (W * 3 + 1)] = 0;
+    const crcPng = (w, data) => { // reuse png()'s chunk format for a w×w RGB image
+      const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+      const crc = b => { let x = 0xffffffff; for (const v of b) x = t[(x ^ v) & 0xff] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+      const chunk = (type, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(type), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+      const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(w, 4); ihdr[8] = 8; ihdr[9] = 2;
+      return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(data, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
+    };
+    const photo = crcPng(W, raw);
+    const LIMIT = 1.2e6;
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: PHOTO_RESULT, tiers: ['default', 'quick'], imageBytes: LIMIT, delayMs: 50 }, db: { writable: true } } });
+    await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
+    await p.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: photo }]);
+    await p.waitForTimeout(300); await p.tap('#edReadPages'); await p.waitForTimeout(2500);
+    const call = await p.evaluate(() => window.__lastSample);
+    check(call && call.tier === 'default', 'F: where "complex" is not offered (Free plan), photos are read on the everyday model family');
+    check(call && call.bytes > 0 && call.bytes <= LIMIT, `F: pages are made smaller to fit what this view accepts (${call && call.bytes} ≤ ${LIMIT} bytes, from ${photo.length})`);
+    check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT, 'F: and the transcription arrives in the review');
+    check(errors.length === 0, 'F: no page errors ' + errors.join('; '));
+  }
+  {
+    const { page: p } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: { error: 'transform_error' } }, db: { writable: true } } });
+    await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
+    await p.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
+    await p.waitForTimeout(200); await p.tap('#edReadPages'); await p.waitForTimeout(400);
+    check(await vis(p, 'edPagesStep') && /\(transform_error\)$/.test(await txt(p, 'edPagesError')), 'F: an unexpected failure shows its code, small, so it can be reported');
+    const { page: q } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: { error: 'invalid_json' } }, db: { writable: true } } });
+    await q.waitForTimeout(300); await q.tap('#addBtn'); await q.waitForTimeout(400);
+    await q.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
+    await q.waitForTimeout(200); await q.tap('#edReadPages'); await q.waitForTimeout(400);
+    check(/incompleta/.test(await txt(q, 'edPagesError')), 'F: a reply cut short says so, and suggests fewer pages');
+  }
+
   /* ---------- D. closing the app right after saving ---------- */
   for (const writable of [false, true]) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,

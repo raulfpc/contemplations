@@ -62,7 +62,7 @@ it back and compare, keep a copy in `sources/<id>/`, then commit and push. No ap
 | 1. `CONTEMPLATIONS`, `EXAMPLE` | Built-in texts shown to everyone: **empty** by design. `EXAMPLE` = the poem the first screen offers. |
 | 2. `TextModel` | `atoms()` = original words, each with its `para` (stanza) and `line` (verse); punctuation-only tokens like `–` ride with the next word. `units(atoms, mode)` = what one step reveals: `word`, `smart` (short connectors joined to the next word, ≤ 3 atoms, never across a verse, only if it still renders ≥ 50% of base size), `line` (a verse), `stanza`, `sentence` (ends at . ? ! …, closing quotes may follow, or at a paragraph end). `fromEditable`/`toEditable`: blank line = stanza/paragraph; in a poem each line is a verse. |
 | 3. `Cloud`, `Store`, `Library` | `Cloud` resolves `{db, uid}` only if this viewer may write (owner, editor). `Store`: settings + positions in `localStorage['contemplacoes.v1']`, synced to `data/users/<uid>/state`. `Library`: the viewer's own texts `{id, title, author, kind: 'poem'|'prose', paragraphs, createdAt, updatedAt}` in `localStorage['contemplacoes.texts.v1']`, synced to `data/users/<uid>/library/texts/<id>`; deletions are tombstones. View-only visitors keep everything in their browser and the UI says so. |
-| 3b. `Importer` | Photos (collected as pages first, each downscaled to ≤ 2200 px) → `sample.json` with images (`modelTier: "complex"`): verbatim transcription + structure + `doubts` (kept only if they are ≤ 4 words actually in the text) + `notes` (Portuguese remarks for the reader). Headings are never stanzas; parts of other texts on the pages are left out. Paste → Claude may only decide verse/stanza breaks; the answer is accepted only if it has **exactly the same non-space characters** (line-end hyphens may be rejoined), else the paste is kept as is (`local()`). Always followed by a human review step. |
+| 3b. `Importer` | Photos (collected as pages first, each downscaled to ≤ 2200 px) → `sample.json` with images (`modelTier` "complex" where offered, else "default"): verbatim transcription + structure + `doubts` (kept only if they are ≤ 4 words actually in the text) + `notes` (Portuguese remarks for the reader). Headings are never stanzas; parts of other texts on the pages are left out. Paste → Claude may only decide verse/stanza breaks; the answer is accepted only if it has **exactly the same non-space characters** (line-end hyphens may be rejoined), else the paste is kept as is (`local()`). Always followed by a human review step. |
 | 4. `Memorize` | Reveal engine, two layouts: `track` (words/groups on one horizontal line, faded trail to the left) and `line`/`stanza`/`sentence` blocks (largest font that fits, bottom `--reserve` strip kept free for the hint and ↺, wrapped verses hang-indented in stanzas, previous block faded above). Future units are never created. |
 | 5. `bindGestures` | Pointer-event swipe: fires once per gesture as soon as it is clearly horizontal (34px), or on a quick flick. |
 | 6. `App` | Catalogue (a first-visit guide when there are no texts; sections only if built-in texts ever return), text view, Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`; `cat` → `ed` (options) → `ed2` (paste or pages) → `ed3` (review); editing an own text: `c` → `ed` (its review). |
@@ -86,7 +86,15 @@ Consequences:
 - Who can save what: public-link visitors from outside the owner's account hold `view` and can never write the
   store, so their own texts stay in their browser. To give a friend synced texts, the owner invites them by email
   as **Editor** in the Share menu (that also lets them publish changes).
-- **Who can use Claude inside the page (photo reading, paste structuring): only the owner.** Help Center, "Share
+- **Who can use Claude inside the page (photo reading, paste structuring) depends on the link setting (owner's
+  tests, 2026-12-04).** While "Anyone with the link" is on, invitees are capped at view and Claude works only for
+  the owner. Since the owner turned public access off, invited people (a Team account as Commenter, a Free account
+  as Viewer) get their role and Claude works for them too, on their own plan.
+  **Model:** the app names no model, only a `modelTier`, picked from `limits().modelTiers`: photos `"complex"`
+  (Opus) if this view offers it, else `"default"` (Sonnet); pastes `"default"`. Free plans may lack `"complex"`.
+  The photos are also shrunk until their total fits `limits().images.maxInputBytes`. Unmapped error codes are
+  shown in brackets after the generic message, so a screenshot tells what failed.
+- Public-link viewers (when the link is public): Help Center, "Share
   artifacts": on Pro/Max/Ultra, "outside your organization" means anyone other than the owner, and for them "the
   parts that use connected apps or Claude don't work", even for invited Editors. Such viewers also get no
   identity (`user.me().id` is null), exactly like a signed-out viewer, so the page cannot tell the two apart. The
@@ -126,8 +134,8 @@ Environment notes:
 - Locally the font stack falls through to **Inter** (installed in the container), which approximates Roboto/SF on
   phones. On phones, Android uses Roboto and iOS uses SF.
 - The published URL is private unless the owner shared it publicly, and the `db`/`user` sync only runs inside
-  claude.ai's viewer, so tests run on the local preview (`out/preview.html`, built by `tools/lib.js`). The link is
-  public (since 2026-11-30), but claude.ai serves headless browsers a bot-check page ("Just a moment…"), so
+  claude.ai's viewer, so tests run on the local preview (`out/preview.html`, built by `tools/lib.js`). Even when the
+  link is public, claude.ai serves headless browsers a bot-check page ("Just a moment…"), so
   Playwright cannot load the live artifact. Don't try to get around it; test locally.
 - ImageMagick `montage` is available for contact sheets.
 - `tools/lib.js` `openPage({ seed, mock })`: `seed: [POEM]` puts the test poem ("Autopsicografia", Pessoa, public

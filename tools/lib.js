@@ -66,10 +66,15 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const reject = (code) => Promise.reject({ code, message: code });
     const sampleFn = sample && Object.assign(async () => ({ text: '' }), {
-      limits: async () => ({ maxInputBytes: 1e6, images: { maxCount: 5, maxInputBytes: 8e6, mediaTypes: ['image/jpeg', 'image/png'] } }),
+      // sample.tiers: the model families this view accepts (a Free plan may lack "complex");
+      // a call asking for one outside it rejects, as the platform does when it has no model for it.
+      limits: async () => ({ maxInputBytes: 1e6, images: { maxCount: 5, maxInputBytes: sample.imageBytes || 8e6, mediaTypes: ['image/jpeg', 'image/png'] },
+        ...(sample.tiers ? { modelTiers: sample.tiers } : {}) }),
       json: async (input, opts = {}) => {
         window.__sampleCalls = (window.__sampleCalls || 0) + 1;
-        window.__lastSample = { input: String(input), images: opts.images ? opts.images.length : 0, tier: opts.modelTier };
+        window.__lastSample = { input: String(input), images: opts.images ? opts.images.length : 0, tier: opts.modelTier,
+          bytes: opts.images ? [...opts.images].reduce((n, b) => n + b.size, 0) : 0 };
+        if (sample.tiers && opts.modelTier && !sample.tiers.includes(opts.modelTier)) return reject('invalid_request');
         await new Promise((res, rej) => {
           const t = setTimeout(res, sample.delayMs || 50);
           if (opts.signal) opts.signal.addEventListener('abort', () => { clearTimeout(t); rej({ code: 'cancelled' }); });
