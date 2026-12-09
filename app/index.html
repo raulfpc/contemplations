@@ -90,6 +90,16 @@ svg { display: block; }
 .cat-title { font-size: 21px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
 .cat-excerpt { font-size: 16px; color: var(--muted); line-height: 1.4; }
 .cat-item svg { width: 22px; height: 22px; color: var(--faint); }
+/* Reordering: press and hold a text (or drag it with a mouse) to lift it, move it, let go. */
+.cat-list { position: relative; margin-inline: -12px; padding-inline: 12px; } /* room for a lifted row's edges */
+.cat-item { -webkit-touch-callout: none; }
+.cat-list.reordering li { transition: transform .2s var(--ease); }
+.cat-list.reordering .cat-item, .cat-list.reordering .cat-item:active { background: none; cursor: grabbing; }
+.cat-list li.lifted {
+  position: relative; z-index: 2; transition: none; background: var(--bg);
+  margin-inline: -12px; padding-inline: 12px;
+  border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .12);
+}
 
 /* ---------- Contemplation: portrait grid ---------- */
 .contemplation {
@@ -329,7 +339,10 @@ a.ed-option { color: inherit; text-decoration: none; }
 .ed-pages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 .ed-pages li { position: relative; aspect-ratio: 3 / 4; max-width: 100%; border-radius: 10px; overflow: hidden; background: var(--track); }
 .ed-pages img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ed-page-open { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ed-page-open:active { opacity: .85; }
 .ed-page-n {
+  pointer-events: none;
   position: absolute; left: 6px; bottom: 6px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
   background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; display: grid; place-items: center;
 }
@@ -344,6 +357,34 @@ a.ed-option { color: inherit; text-decoration: none; }
 .ed-notes p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
 .ed-notes p strong { color: var(--ink); font-weight: 600; }
 .ed-photos img { width: 100%; border-radius: 12px; }
+/* Cropping a page: the photo, dimmed outside the part that will be sent. */
+.ed-crop-step { justify-items: center; }
+.ed-crop-step .ed-help { justify-self: stretch; }
+.crop {
+  position: relative; overflow: hidden; border-radius: 4px; background: var(--track);
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair;
+}
+.crop img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.crop-box { position: absolute; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); outline: 1.5px solid #fff; }
+.crop-box i { position: absolute; width: 24px; height: 24px; border: 0 solid #fff; }
+.crop-box i:nth-child(1) { left: -4px; top: -4px; border-width: 4px 0 0 4px; }
+.crop-box i:nth-child(2) { right: -4px; top: -4px; border-width: 4px 4px 0 0; }
+.crop-box i:nth-child(3) { left: -4px; bottom: -4px; border-width: 0 0 4px 4px; }
+.crop-box i:nth-child(4) { right: -4px; bottom: -4px; border-width: 0 4px 4px 0; }
+.crop-actions { justify-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crop-actions .btn.primary { grid-column: 1 / -1; }
+.crop-actions .btn { padding-inline: 10px; white-space: nowrap; }
+.btn[disabled] { opacity: .4; cursor: default; }
+/* Short landscape: the photo on the left, the help and buttons beside it. */
+@media (min-aspect-ratio: 1/1) and (max-height: 600px) {
+  .ed-crop-step {
+    max-width: none; grid-template-columns: auto minmax(14em, 20em); column-gap: 24px; align-items: start; justify-content: center;
+    grid-template-areas: "photo help" "photo actions"; grid-template-rows: auto 1fr;
+  }
+  .ed-crop-step .crop { grid-area: photo; }
+  .ed-crop-step #edCropHelp { grid-area: help; }
+  .ed-crop-step .crop-actions { grid-area: actions; align-self: end; }
+}
 .ed-working { justify-items: center; text-align: center; padding-top: 18vh; }
 .ed-working p { margin: 0; font-size: 18px; }
 .ed-dots { display: flex; gap: 6px; }
@@ -500,6 +541,7 @@ a.ed-option { color: inherit; text-decoration: none; }
       </div>
       <div class="ed-step" id="edPagesStep" hidden>
         <p class="ed-lead">As páginas são lidas por esta ordem. Junta todas as páginas do texto antes de continuar.</p>
+        <p class="ed-help">Toca numa página para a recortar, se só uma parte dela for para transcrever.</p>
         <ol class="ed-pages" id="edPages"></ol>
         <p class="ed-error" id="edPagesError" role="alert"></p>
         <button class="btn" id="edAddPage">
@@ -507,6 +549,15 @@ a.ed-option { color: inherit; text-decoration: none; }
           Adicionar página
         </button>
         <button class="btn primary" id="edReadPages">Ler as páginas</button>
+      </div>
+      <div class="ed-step ed-crop-step" id="edCropStep" hidden>
+        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o texto a transcrever, ou desenha um recorte novo sobre a fotografia.</p>
+        <div class="crop" id="edCrop"><img id="edCropImg" alt=""><div class="crop-box" id="edCropBox"><i></i><i></i><i></i><i></i></div></div>
+        <div class="crop-actions">
+          <button class="btn" id="edCropRetake">Tirar outra</button>
+          <button class="btn" id="edCropReset">Página inteira</button>
+          <button class="btn primary" id="edCropApply">Usar</button>
+        </div>
       </div>
       <div class="ed-step" id="edPasteStep" hidden>
         <div class="ed-chat-help" id="edChatHelp" hidden>
@@ -761,7 +812,7 @@ const Cloud = (() => {
 
 const Store = (() => {
   const KEY = "contemplacoes.v1";
-  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", poemGrouping: "line", theme: "auto", through: {}, updatedAt: 0 };
+  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", poemGrouping: "line", theme: "auto", through: {}, order: [], updatedAt: 0 };
   let state = { ...defaults };
   try {
     const raw = localStorage.getItem(KEY);
@@ -1364,6 +1415,7 @@ const App = (() => {
     };
     const item = c => {
       const li = document.createElement("li");
+      if (isOwn(c)) { li.dataset.own = "1"; li.dataset.id = c.id; }
       const b = document.createElement("button");
       b.className = "cat-item";
       b.dataset.id = c.id;
@@ -1381,7 +1433,8 @@ const App = (() => {
       li.append(b);
       list.append(li);
     };
-    const mine = Library.all();
+    if (reorder) return; // a row is being dragged: rebuilt when it is dropped
+    const mine = orderedMine();
     const empty = !mine.length && !CONTEMPLATIONS.length;
     list.hidden = empty;
     $("catEmpty").hidden = !empty;
@@ -1396,6 +1449,135 @@ const App = (() => {
       mine.forEach(item);
       CONTEMPLATIONS.forEach(item);
     }
+  }
+
+  // The reader's own texts, in the order they arranged them (Store.order); texts not placed yet
+  // (new ones, or ones from another device) follow, oldest first.
+  function orderedMine() {
+    const order = Store.get().order || [];
+    const pos = id => { const i = order.indexOf(id); return i < 0 ? Infinity : i; };
+    return Library.all().map((t, k) => ({ t, k })).sort((a, b) => (pos(a.t.id) - pos(b.t.id)) || a.k - b.k).map(o => o.t);
+  }
+  function saveOrder(ids) {
+    const old = (Store.get().order || []).filter(id => !ids.includes(id)); // keep places of texts not shown here
+    Store.set({ order: [...ids, ...old] });
+  }
+
+  /* ---- reordering the catalogue ----
+     Touch: press and hold a text until it lifts, move it, let go (a quick tap still opens it, a quick
+     drag still scrolls). Mouse: drag a text up or down. Keyboard: Alt+↑ / Alt+↓ on a focused text.
+     The list scrolls by itself near its top and bottom edges. Escape or a cancelled touch puts it back. */
+  let reorder = null, swallowClick = false;
+  function bindReorder() {
+    const list = $("catList");
+    const HOLD = 420, SLOP = 10;
+    let press = null;
+    const rows = () => [...list.querySelectorAll("li[data-own]")];
+    const cancelPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
+    function lift(li) {
+      const items = rows(), from = items.indexOf(li);
+      if (from < 0 || items.length < 2) return false;
+      reorder = { li, items, from, to: from, y0: press ? press.y : 0, y: press ? press.y : 0, s0: list.scrollTop,
+        tops: items.map(r => r.offsetTop), hs: items.map(r => r.offsetHeight), raf: 0 };
+      swallowClick = true;
+      list.classList.add("reordering"); li.classList.add("lifted");
+      li.style.transform = "scale(1.02)";
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+      reorder.raf = requestAnimationFrame(autoScroll);
+      return true;
+    }
+    function moveTo(clientY) {
+      const r = reorder; r.y = clientY;
+      const dy = clientY - r.y0 + (list.scrollTop - r.s0);
+      r.li.style.transform = `translateY(${dy}px) scale(1.02)`;
+      const c = r.tops[r.from] + r.hs[r.from] / 2 + dy; // centre of the lifted row, in list coordinates
+      let to = r.from;
+      r.items.forEach((it, j) => {
+        const cj = r.tops[j] + r.hs[j] / 2;
+        if (j > r.from && c > cj) to = Math.max(to, j);
+        if (j < r.from && c < cj) to = Math.min(to, j);
+      });
+      r.to = to;
+      const h = r.hs[r.from];
+      r.items.forEach((it, j) => {
+        if (j === r.from) return;
+        const shift = j > r.from && j <= to ? -h : j < r.from && j >= to ? h : 0;
+        it.style.transform = shift ? `translateY(${shift}px)` : "";
+      });
+    }
+    function autoScroll() {
+      const r = reorder; if (!r) return;
+      const lr = list.getBoundingClientRect(), edge = 56;
+      const v = r.y < lr.top + edge ? -Math.ceil((lr.top + edge - r.y) / 5) : r.y > lr.bottom - edge ? Math.ceil((r.y - lr.bottom + edge) / 5) : 0;
+      if (v) { const before = list.scrollTop; list.scrollTop += v; if (list.scrollTop !== before) moveTo(r.y); }
+      r.raf = requestAnimationFrame(autoScroll);
+    }
+    function drop(commit) {
+      const r = reorder; if (!r) return;
+      cancelAnimationFrame(r.raf);
+      const moved = commit && r.to !== r.from, h = r.hs[r.from];
+      const slot = !moved ? 0 : r.to > r.from ? r.tops[r.to] + r.hs[r.to] - h - r.tops[r.from] : r.tops[r.to] - r.tops[r.from];
+      r.li.style.transition = "transform .16s ease-out";
+      r.li.style.transform = `translateY(${slot}px)`;
+      if (!moved) r.items.forEach(it => { if (it !== r.li) it.style.transform = ""; });
+      setTimeout(() => {
+        reorder = null;
+        if (moved) {
+          const ids = r.items.map(it => it.dataset.id);
+          ids.splice(r.to, 0, ids.splice(r.from, 1)[0]);
+          saveOrder(ids);
+        }
+        const st = list.scrollTop;
+        list.classList.remove("reordering");
+        buildCatalogue();
+        list.scrollTop = st;
+        setTimeout(() => { swallowClick = false; }, 350);
+      }, 170);
+    }
+    // Touch
+    list.addEventListener("touchstart", e => {
+      cancelPress();
+      if (e.touches.length !== 1 || reorder) return;
+      const li = e.target.closest("li[data-own]"); if (!li) return;
+      const t = e.touches[0];
+      press = { li, x: t.clientX, y: t.clientY };
+      press.timer = setTimeout(() => { const p = press; if (p) { lift(p.li); press = null; } }, HOLD);
+    }, { passive: true });
+    list.addEventListener("touchmove", e => {
+      const t = e.touches[0];
+      if (reorder) { e.preventDefault(); moveTo(t.clientY); return; }
+      if (press && Math.hypot(t.clientX - press.x, t.clientY - press.y) > SLOP) cancelPress();
+    }, { passive: false });
+    const endTouch = e => { cancelPress(); if (reorder) { if (e.cancelable) e.preventDefault(); drop(e.type === "touchend"); } };
+    list.addEventListener("touchend", endTouch);
+    list.addEventListener("touchcancel", endTouch);
+    list.addEventListener("contextmenu", e => { if (e.target.closest("li[data-own]")) e.preventDefault(); });
+    // Mouse
+    list.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || reorder) return;
+      const li = e.target.closest("li[data-own]"); if (!li) return;
+      cancelPress(); press = { li, x: e.clientX, y: e.clientY, mouse: true };
+    });
+    window.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse") return;
+      if (reorder) { moveTo(e.clientY); return; }
+      if (press && press.mouse && Math.abs(e.clientY - press.y) > 6) { const p = press; if (lift(p.li)) moveTo(e.clientY); press = null; }
+    });
+    window.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") return; cancelPress(); if (reorder) drop(true); });
+    // The release that ends a drag is not a tap on the text.
+    list.addEventListener("click", e => { if (swallowClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+    // Keyboard
+    list.addEventListener("keydown", e => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      const li = e.target.closest("li[data-own]"); if (!li || reorder) return;
+      e.preventDefault();
+      const ids = rows().map(r => r.dataset.id), i = ids.indexOf(li.dataset.id), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= ids.length) return;
+      ids.splice(j, 0, ids.splice(i, 1)[0]);
+      saveOrder(ids); buildCatalogue();
+      const b = list.querySelector(`li[data-own][data-id="${CSS.escape(ids[j])}"] .cat-item`); if (b) b.focus();
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && reorder) drop(false); });
   }
 
   /* ---- views ---- */
@@ -1622,10 +1804,11 @@ const App = (() => {
   /* ---- editor: add a text from photographs or pasted text, or edit one ---- */
   let ed = { mode: "new", id: null, step: "edChoose", abort: null }, draft = null, photoMax = 0;
   let pages = []; // photographs collected for the next reading: { file, url }
-  const STEPS = ["edChoose", "edPagesStep", "edPasteStep", "edWorking", "edReview"];
+  const STEPS = ["edChoose", "edPagesStep", "edCropStep", "edPasteStep", "edWorking", "edReview"];
   function step(name) {
     ed.step = name;
     for (const s of STEPS) $(s).hidden = s !== name;
+    $("edHeading").textContent = name === "edCropStep" && crop ? `Recortar a página ${crop.k + 1}` : ed.mode === "edit" ? "Editar texto" : "Novo texto";
     $("edBody").scrollTop = 0;
   }
   function edError(msg, where = "edChooseError") { $(where).textContent = msg || ""; }
@@ -1663,6 +1846,7 @@ const App = (() => {
   }
   function leaveEditor() {
     if (ed.abort) { ed.abort.abort(); ed.abort = null; }
+    leaveCrop();
     editor.hidden = true;
     if (ed.mode === "edit" && byId(ed.id)) open(ed.id, false); else showCatalogue();
   }
@@ -1673,8 +1857,10 @@ const App = (() => {
   // The screen that belongs to each editor layer: "ed" options, "ed2" paste or pages, "ed3" review.
   function stepForLayer(v) {
     if (ed.abort) { ed.abort.abort(); ed.abort = null; }
+    if (v !== "edcrop") leaveCrop();
     if (v === "ed") step("edChoose");
     else if (v === "ed2") { draft = null; showSource(); }
+    else if (v === "edcrop") { if (crop && pages[crop.k]) showCrop(); else history.back(); }
     else if (v === "ed3") { if (draft) review(draft); else history.back(); }
   }
   function working(text) { $("edWorkingText").textContent = text; step("edWorking"); }
@@ -1775,49 +1961,194 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     if (!files.length) return;
     const max = photoMax || 20;
     const room = Math.max(0, max - pages.length);
-    for (const f of [...files].slice(0, room)) pages.push({ file: f, url: URL.createObjectURL(f) });
+    const added = [...files].slice(0, room);
+    for (const f of added) pages.push({ file: f, url: URL.createObjectURL(f) });
     ed.src = "pages";
-    if (layer() === "ed") pushLayer("ed2");
+    const fromOptions = layer() === "ed";
+    if (fromOptions) pushLayer("ed2");
     edError(files.length > room ? `Cabem no máximo ${max} páginas de cada vez.` : "", "edPagesError");
     edError("");
     renderPages();
     step("edPagesStep");
+    // One new photo (what the camera hands back after its OK): straight to cropping it, with
+    // "Tirar outra" and "Usar". From the options this screen takes the pages' place in history
+    // (Back returns to the options); from the pages it is a layer above them. Back drops the new photo.
+    if (added.length === 1 && room > 0) { const k = pages.length - 1; pages[k].fresh = true; openCrop(k, !fromOptions); }
+  }
+  // "Tirar outra": the next photo replaces this page.
+  function replacePage(k, file) {
+    const pg = pages[k]; if (!pg) return;
+    URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
+    Object.assign(pg, { file, url: URL.createObjectURL(file), crop: null, view: null });
+    if (crop && crop.k === k && ed.step === "edCropStep") { crop.box = { ...FULL }; showCrop(); }
   }
   function renderPages() {
     const ol = $("edPages");
     ol.textContent = "";
     pages.forEach((pg, k) => {
       const li = document.createElement("li");
-      const img = document.createElement("img"); img.src = pg.url; img.alt = `Página ${k + 1}`;
+      const open = document.createElement("button"); open.className = "ed-page-open";
+      open.setAttribute("aria-label", `Recortar a página ${k + 1}`);
+      const img = document.createElement("img"); img.src = pg.view || pg.url; img.alt = `Página ${k + 1}` + (pg.crop ? " (recortada)" : "");
+      open.append(img);
+      open.addEventListener("click", () => openCrop(k));
       const n = document.createElement("span"); n.className = "ed-page-n"; n.textContent = k + 1;
       const x = document.createElement("button"); x.className = "ed-remove"; x.setAttribute("aria-label", `Retirar a página ${k + 1}`);
       x.innerHTML = '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
       x.addEventListener("click", () => {
-        URL.revokeObjectURL(pg.url);
+        URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
         pages.splice(k, 1);
         edError("", "edPagesError");
         if (pages.length) renderPages();
         else if (layer() === "ed2") history.back(); // no pages left: back to the options
         else step("edChoose");
       });
-      li.append(img, n, x);
+      li.append(open, n, x);
       ol.append(li);
     });
     $("edAddPage").hidden = pages.length >= (photoMax || 20);
     $("edReadPages").textContent = pages.length > 1 ? `Ler as ${pages.length} páginas` : "Ler a página";
   }
-  // Phone photos are large: send each page at most 2200 px on its long side, upright.
-  async function shrink(file, max = 2200, q = 0.88) {
+  // Phone photos are large: send each page upright, only its cropped part, at most 2200 px on its long side.
+  async function shrink(pg, max = 2200, q = 0.88) {
+    const file = pg.file, cr = pg.crop;
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      if (k === 1 && file.size < 1.5e6 && q >= 0.88) { if (bmp.close) bmp.close(); return file; }
+      const sx = cr ? Math.round(cr.x * bmp.width) : 0, sy = cr ? Math.round(cr.y * bmp.height) : 0;
+      const sw = cr ? Math.max(1, Math.round(cr.w * bmp.width)) : bmp.width, sh = cr ? Math.max(1, Math.round(cr.h * bmp.height)) : bmp.height;
+      const k = Math.min(1, max / Math.max(sw, sh));
+      if (!cr && k === 1 && file.size < 1.5e6 && q >= 0.88) { if (bmp.close) bmp.close(); return file; }
       const c = document.createElement("canvas");
-      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+      c.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
       if (bmp.close) bmp.close();
       return await new Promise(res => c.toBlob(b => res(b || file), "image/jpeg", q));
     } catch (e) { return file; }
+  }
+
+  /* ---- cropping a page: only the block of text to transcribe goes to Claude ----
+     Its own layer ("edcrop", above the pages): Back or ‹ leaves without changing the page,
+     "Aplicar" keeps the crop. Drag a corner or a side to resize, drag inside to move,
+     drag on the dimmed part to draw a new crop. The box is kept as fractions of the upright photo. */
+  const FULL = { x: 0, y: 0, w: 1, h: 1 };
+  const isFull = b => b.x <= 0.002 && b.y <= 0.002 && b.w >= 0.996 && b.h >= 0.996;
+  let crop = null, replacing = null; // crop: { k: page index, box }; replacing: the page "Tirar outra" replaces
+  function openCrop(k, layered = true) {
+    if (!pages[k]) return;
+    crop = { k, box: { ...(pages[k].crop || FULL) } };
+    if (layered) pushLayer("edcrop");
+    showCrop();
+  }
+  // Leaving the cropper without "Usar": a photo that had just been taken is dropped, as the camera's own cancel would.
+  function leaveCrop() {
+    if (!crop) return;
+    const pg = pages[crop.k];
+    if (pg && pg.fresh) {
+      URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
+      pages.splice(crop.k, 1);
+      if (!pages.length) ed.src = "paste";
+      crop = null;
+      renderPages();
+    }
+    crop = null;
+  }
+  function showCrop() {
+    const img = $("edCropImg"), url = pages[crop.k].url;
+    step("edCropStep");
+    img.onload = layoutCrop;
+    if (img.dataset.src !== url) { img.dataset.src = url; img.src = url; }
+    layoutCrop();
+  }
+  // The photo as large as fits between the help text and the buttons, without scrolling.
+  function layoutCrop() {
+    if (!crop || ed.step !== "edCropStep") return;
+    const img = $("edCropImg"), area = $("edCrop"), stepEl = $("edCropStep");
+    const nw = img.naturalWidth || 3, nh = img.naturalHeight || 4;
+    const side = matchMedia("(min-aspect-ratio: 1/1) and (max-height: 600px)").matches;
+    const bodyH = $("edBody").clientHeight - 8 - 24;
+    const roomH = side ? bodyH : bodyH - $("edCropHelp").offsetHeight - stepEl.querySelector(".crop-actions").offsetHeight - 2 * 12;
+    const roomW = side ? stepEl.clientWidth - $("edCropHelp").offsetWidth - 24 : stepEl.clientWidth;
+    const sc = Math.min(Math.max(120, roomW) / nw, Math.max(side ? 120 : 200, roomH) / nh);
+    area.style.width = Math.round(nw * sc) + "px";
+    area.style.height = Math.round(nh * sc) + "px";
+    drawCrop();
+  }
+  function drawCrop() {
+    if (!crop) return;
+    const a = $("edCrop"), b = crop.box, W = a.clientWidth, H = a.clientHeight, el = $("edCropBox");
+    el.style.left = b.x * W + "px"; el.style.top = b.y * H + "px";
+    el.style.width = b.w * W + "px"; el.style.height = b.h * H + "px";
+    $("edCropReset").disabled = isFull(b);
+  }
+  async function applyCrop() {
+    if (!crop || !pages[crop.k]) return;
+    const pg = pages[crop.k], full = isFull(crop.box);
+    if (pg.view) { URL.revokeObjectURL(pg.view); pg.view = null; }
+    pg.crop = full ? null : { ...crop.box };
+    pg.fresh = false;
+    if (pg.crop) pg.view = URL.createObjectURL(await shrink(pg, 1400, 0.85)); // the thumbnail and the review show what is sent
+    crop = null;
+    if (layer() === "edcrop") history.back(); else showSource();
+  }
+  function bindCrop() {
+    const a = $("edCrop");
+    const CURSOR = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", move: "move", new: "crosshair" };
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    let drag = null;
+    const at = e => { const r = a.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, W: r.width || 1, H: r.height || 1 }; };
+    // Which part of the crop a point grabs: a corner or a side (generous for fingers), inside, or outside.
+    function grab(p, coarse) {
+      const b = crop.box, L = b.x * p.W, T = b.y * p.H, R = (b.x + b.w) * p.W, B = (b.y + b.h) * p.H;
+      const tol = coarse ? 26 : 12;
+      const inX = p.x >= L - tol && p.x <= R + tol, inY = p.y >= T - tol && p.y <= B + tol;
+      let m = "";
+      if (inX && inY) {
+        const dn = Math.abs(p.y - T), ds = Math.abs(p.y - B), dw = Math.abs(p.x - L), de = Math.abs(p.x - R);
+        if (Math.min(dn, ds) <= tol) m += dn <= ds ? "n" : "s";
+        if (Math.min(dw, de) <= tol) m += dw <= de ? "w" : "e";
+      }
+      if (m) return m;
+      return p.x > L && p.x < R && p.y > T && p.y < B ? "move" : "new";
+    }
+    a.addEventListener("pointerdown", e => {
+      if (!crop || drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+      const p = at(e);
+      drag = { id: e.pointerId, mode: grab(p, e.pointerType !== "mouse"), p0: p, b0: { ...crop.box }, started: false };
+      try { a.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    a.addEventListener("pointermove", e => {
+      if (!crop) return;
+      const p = at(e);
+      if (!drag) { if (e.pointerType === "mouse") a.style.cursor = CURSOR[grab(p, false)]; return; }
+      if (e.pointerId !== drag.id) return;
+      if (!drag.started && Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) < (drag.mode === "new" ? 8 : 2)) return;
+      drag.started = true;
+      const mw = Math.min(1, 32 / p.W), mh = Math.min(1, 32 / p.H), m = drag.mode, b = drag.b0;
+      const dx = (p.x - drag.p0.x) / p.W, dy = (p.y - drag.p0.y) / p.H;
+      let L = b.x, T = b.y, R = b.x + b.w, B = b.y + b.h;
+      if (m === "move") { L = clamp(b.x + dx, 0, 1 - b.w); T = clamp(b.y + dy, 0, 1 - b.h); R = L + b.w; B = T + b.h; }
+      else if (m === "new") {
+        const x0 = clamp(drag.p0.x / p.W, 0, 1), y0 = clamp(drag.p0.y / p.H, 0, 1), x1 = clamp(p.x / p.W, 0, 1), y1 = clamp(p.y / p.H, 0, 1);
+        L = Math.min(x0, x1); R = Math.max(x0, x1, L + mw); T = Math.min(y0, y1); B = Math.max(y0, y1, T + mh);
+        if (R > 1) { L = 1 - (R - L); R = 1; } if (B > 1) { T = 1 - (B - T); B = 1; }
+      } else {
+        if (m.includes("w")) L = clamp(b.x + dx, 0, R - mw);
+        if (m.includes("e")) R = clamp(b.x + b.w + dx, L + mw, 1);
+        if (m.includes("n")) T = clamp(b.y + dy, 0, B - mh);
+        if (m.includes("s")) B = clamp(b.y + b.h + dy, T + mh, 1);
+      }
+      crop.box = { x: L, y: T, w: R - L, h: B - T };
+      drawCrop();
+    });
+    const end = e => { if (drag && e.pointerId === drag.id) drag = null; };
+    a.addEventListener("pointerup", end);
+    a.addEventListener("pointercancel", end);
+    a.addEventListener("contextmenu", e => e.preventDefault());
+    $("edCropReset").addEventListener("click", () => { if (crop) { crop.box = { ...FULL }; drawCrop(); } });
+    $("edCropApply").addEventListener("click", applyCrop);
+    $("edCropRetake").addEventListener("click", () => { if (crop) { replacing = crop.k; $("edFile").click(); } });
+    window.addEventListener("resize", () => { if (ed.step === "edCropStep") layoutCrop(); });
   }
   async function onReadPages() {
     if (!pages.length) return;
@@ -1825,18 +2156,18 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     const ac = new AbortController(); ed.abort = ac;
     working(pages.length > 1 ? `A ler ${pages.length} páginas…` : "A ler a página…");
     try {
-      let blobs = await Promise.all(pages.map(pg => shrink(pg.file)));
+      let blobs = await Promise.all(pages.map(pg => shrink(pg)));
       // Some views accept fewer bytes per call: make the pages smaller until they fit (text stays legible).
       const lim = await Importer.photoLimits().catch(() => null);
       const room = lim && lim.maxInputBytes, size = () => blobs.reduce((n, b) => n + (b.size || 0), 0);
       for (const [px, q] of [[1800, 0.85], [1500, 0.8], [1200, 0.75]]) {
         if (!room || size() <= room * 0.95) break;
-        blobs = await Promise.all(pages.map(pg => shrink(pg.file, px, q)));
+        blobs = await Promise.all(pages.map(pg => shrink(pg, px, q)));
       }
       if (ac.signal.aborted) return;
       const r = await Importer.fromPhotos(blobs, ac.signal);
       if (ac.signal.aborted) return;
-      r.photos = pages.map(pg => pg.url);
+      r.photos = pages.map(pg => pg.view || pg.url);
       if (layer() === "ed2") pushLayer("ed3");
       review(r);
     } catch (e) {
@@ -1905,9 +2236,13 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   }
   function bindEditor() {
     $("edBack").addEventListener("click", () => { if (isEd(layer())) history.back(); else leaveEditor(); });
-    $("edPhotos").addEventListener("click", () => $("edFile").click());
-    $("edFile").addEventListener("change", e => { const f = e.target.files; addPages(f ? [...f] : []); e.target.value = ""; });
-    $("edAddPage").addEventListener("click", () => $("edFile").click());
+    $("edPhotos").addEventListener("click", () => { replacing = null; $("edFile").click(); });
+    $("edFile").addEventListener("change", e => {
+      const f = e.target.files ? [...e.target.files] : []; e.target.value = "";
+      if (replacing !== null) { const k = replacing; replacing = null; if (f.length) replacePage(k, f[0]); return; }
+      addPages(f);
+    });
+    $("edAddPage").addEventListener("click", () => { replacing = null; $("edFile").click(); });
     $("edReadPages").addEventListener("click", onReadPages);
     $("edChat").href = CHAT_URL;
     $("edChat").addEventListener("click", () => {
@@ -1938,7 +2273,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     $("edSave").addEventListener("click", onSave);
     $("edDiscard").addEventListener("click", () => {
       draft = null; $("edPasteArea").value = ""; edError("");
-      for (const pg of pages) URL.revokeObjectURL(pg.url);
+      for (const pg of pages) { URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view); }
       pages = []; ed.src = "paste";
       const depth = { ed2: 1, ed3: 2 }[layer()] || 0; // back to the options page
       if (depth) history.go(-depth); else step("edChoose");
@@ -1954,7 +2289,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
 
   /* ---- system Back button (Android, browser) ----
      One history entry per layer: catalogue ("cat") → text ("c") → preferences ("sheet"),
-     and catalogue → editor options ("ed") → paste or pages ("ed2") → review ("ed3").
+     and catalogue → editor options ("ed") → paste or pages ("ed2") → review ("ed3");
+     from the pages, cropping one page ("edcrop") is a layer of its own.
      Editing an own text: text → editor ("ed", the review). Back steps down one layer. The on-screen ‹, tapping
      outside the sheet, Escape and dragging the sheet down go through history too, so
      every way of going back behaves the same. */
@@ -1995,6 +2331,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   function applyRemote() {
     const s = Store.get();
     applyTheme();
+    buildCatalogue(); // the order may have changed on another device
     if (!editor.hidden) return;
     if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
     else showCatalogue(false);
@@ -2007,6 +2344,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     Memorize.init();
     Memorize.onChange(afterMove);
     bindEditor();
+    bindCrop();
+    bindReorder();
 
     $("backBtn").addEventListener("click", goBack);
     $("addBtn").addEventListener("click", () => { pushLayer("ed"); showEditor(null, true); });

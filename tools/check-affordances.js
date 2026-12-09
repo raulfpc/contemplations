@@ -10,10 +10,11 @@
 //    Escape, arrow keys, touch scrolling.
 //
 // Run: node tools/check-affordances.js
-const { launch, openPage, buildPreview, POEM, POEM_TEXT, TEXTS, check, finish } = require('./lib');
+const { launch, openPage, buildPreview, makePng, POEM, POEM_TEXT, TEXTS, check, finish } = require('./lib');
 
 let page, cdp, ctx;
-const PAGE = { name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex') };
+// A 600×800 "photographed page" (a real image, so crops can be measured).
+const PAGE = { name: 'p.png', mimeType: 'image/png', buffer: makePng(600, 800) };
 const PREVIEW = buildPreview();
 // The same app with the catalogue repeated until it must scroll.
 // A library long enough to scroll: the two contemplations repeated.
@@ -29,6 +30,21 @@ async function drag(x, y, dx, dy, ms = 200, steps = 10) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
 }
+// Press and hold (a long press), then drag by dy, optionally resting at the end before letting go.
+async function hold(x, y, dy, { holdMs = 650, steps = 12, rest = 0 } = {}) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await page.waitForTimeout(holdMs);
+  for (let k = 1; k <= steps; k++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + dy * k / steps }] });
+    await page.waitForTimeout(30);
+  }
+  if (rest) await page.waitForTimeout(rest);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(500);
+}
+const titles = () => ev(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.id));
+const cropRect = () => ev(() => { const a = document.getElementById('edCrop').getBoundingClientRect(), b = document.getElementById('edCropBox').getBoundingClientRect();
+  return { ax: a.x, ay: a.y, aw: a.width, ah: a.height, x: b.x - a.x, y: b.y - a.y, w: b.width, h: b.height }; });
 const box = sel => page.locator(sel).first().boundingBox();
 const center = async sel => { const b = await box(sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 // Like a person: scroll the control into view first, then touch it.
@@ -73,6 +89,7 @@ const STATES = {
   'editor-chat': async () => { await fresh(PREVIEW, '', { nosample: true }); await tap('#addBtn'); },
   'editor-chat-fallback': async () => { await fresh(PREVIEW, '', { nosample: true, noclip: true }); await tap('#addBtn'); await clickChat(); },
   'editor-pages': async () => { await fresh(); await tap('#addBtn'); await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
+  'editor-crop': async () => { await STATES['editor-pages'](); await tap('#edPages li:nth-child(1) .ed-page-open'); await page.waitForTimeout(200); },
   'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
   'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
   'editor-review': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1600); },
@@ -197,20 +214,81 @@ const AFFORDANCES = [
       await STATES['editor-choose']();
       const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
       await tap('#edPhotos'); const fc = await chooser;
-      await fc.setFiles({ name: 'p.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex') });
-      await page.waitForTimeout(300);
-      return fc.isMultiple() && await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 1; } },
+      await fc.setFiles(PAGE); await page.waitForTimeout(300);
+      const cropping = await visible('edCropStep') && (await ev(() => document.getElementById('edCropImg').naturalWidth)) === 600;
+      await tap('#edCropApply');
+      return fc.isMultiple() && cropping && await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 1; } },
   { sel: '#edAddPage', does: 'opens the picker again and adds the next page', test: async () => {
       await STATES['editor-pages']();
       const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
       await tap('#edAddPage'); const fc = await chooser; await fc.setFiles(PAGE); await page.waitForTimeout(300);
-      return (await ev(() => document.querySelectorAll('#edPages li').length)) === 3; } },
+      const cropping = await visible('edCropStep') && (await ev(() => document.getElementById('edHeading').textContent)) === 'Recortar a página 3';
+      await tap('#edCropApply');
+      return cropping && await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 3; } },
+  { sel: '#edCropRetake', does: 'opens the camera/picker again; the new photo replaces this page, uncropped', test: async () => {
+      await STATES['editor-crop']();
+      const r = await cropRect(); await drag(r.ax + r.aw - 4, r.ay + r.ah - 4, -r.aw / 2, -r.ah / 2, 300);
+      const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
+      await tap('#edCropRetake'); const fc = await chooser;
+      await fc.setFiles({ name: 'q.png', mimeType: 'image/png', buffer: makePng(800, 500) }); await page.waitForTimeout(400);
+      const r2 = await cropRect();
+      const replaced = await visible('edCropStep') && (await ev(() => document.getElementById('edCropImg').naturalWidth)) === 800
+        && Math.abs(r2.w - r2.aw) < 2 && Math.abs(r2.h - r2.ah) < 2 && r2.aw > r2.ah;
+      await tap('#edCropApply');
+      const tiles = await ev(() => document.querySelectorAll('#edPages li').length);
+      await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const dims = await ev(() => window.__lastDims);
+      return replaced && tiles === 2 && dims[0][0] === 800 && dims[0][1] === 500; } },
   { sel: '.ed-remove', does: 'takes that page out', test: async () => {
       await STATES['editor-pages'](); await tap('#edPages li:nth-child(1) .ed-remove');
       return (await ev(() => document.querySelectorAll('#edPages li').length)) === 1; } },
   { sel: '#edReadPages', does: 'sends all pages to Claude and opens the review', test: async () => {
       await STATES['editor-pages'](); await tap('#edReadPages'); await page.waitForTimeout(1900);
       return await visible('edReview') && (await ev(() => window.__lastSample.images)) === 2 && (await ev(() => document.querySelectorAll('#edPhotosView img').length)) === 2; } },
+  { sel: '.ed-page-open', does: 'opens that page to crop it', test: async () => {
+      await STATES['editor-pages'](); await tap('#edPages li:nth-child(2) .ed-page-open');
+      return await visible('edCropStep') && (await ev(() => document.getElementById('edHeading').textContent)) === 'Recortar a página 2'
+        && (await ev(() => document.getElementById('edCropImg').naturalWidth)) === 600; } },
+  { sel: '.crop', does: 'a corner or side resizes the crop, inside moves it, the dimmed part draws a new one', test: async () => {
+      await STATES['editor-crop']();
+      const r0 = await cropRect();
+      const whole = Math.abs(r0.w - r0.aw) < 2 && Math.abs(r0.h - r0.ah) < 2;
+      await drag(r0.ax + r0.aw - 4, r0.ay + r0.ah - 4, -r0.aw / 2, -r0.ah / 2, 300); // bottom-right corner
+      const r1 = await cropRect();
+      const resized = Math.abs(r1.w - r0.aw / 2) < 8 && Math.abs(r1.h - r0.ah / 2) < 8 && r1.x < 2 && r1.y < 2;
+      await drag(r1.ax + r1.w / 2, r1.ay + r1.h / 2, 40, 30, 300); // inside: move
+      const r2 = await cropRect();
+      const moved = Math.abs(r2.x - 40) < 4 && Math.abs(r2.y - 30) < 4 && Math.abs(r2.w - r1.w) < 2;
+      await drag(r2.ax + r2.x, r2.ay + r2.y + r2.h / 2, -30, 0, 300); // left side
+      const r3 = await cropRect();
+      const side = Math.abs(r3.x - 10) < 4 && Math.abs(r3.w - (r2.w + 30)) < 4 && Math.abs(r3.h - r2.h) < 2;
+      await drag(r3.ax + r3.aw * 0.7, r3.ay + r3.ah * 0.7, r3.aw * 0.2, r3.ah * 0.2, 300); // dimmed part: a new crop
+      const r4 = await cropRect();
+      const drawn = Math.abs(r4.x - r3.aw * 0.7) < 4 && Math.abs(r4.w - r3.aw * 0.2) < 4 && Math.abs(r4.h - r3.ah * 0.2) < 4;
+      if (!(whole && resized && moved && side && drawn)) console.log('   crop', { whole, resized, moved, side, drawn });
+      return whole && resized && moved && side && drawn && await visible('edCropStep'); } },
+  { sel: '#edCropApply', does: 'keeps the crop: the page shows it, and only that part is sent to Claude', test: async () => {
+      await STATES['editor-crop']();
+      const r = await cropRect();
+      await drag(r.ax + r.aw - 4, r.ay + r.ah - 4, -r.aw / 2, -r.ah / 2, 300);
+      await tap('#edCropApply');
+      const tile = await ev(() => { const i = document.querySelector('#edPages li:nth-child(1) img'); return { alt: i.alt, w: i.naturalWidth }; });
+      const back = await visible('edPagesStep') && /recortada/.test(tile.alt) && Math.abs(tile.w - 300) < 6;
+      await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const dims = await ev(() => window.__lastDims);
+      const sent = Math.abs(dims[0][0] - 300) < 6 && Math.abs(dims[0][1] - 400) < 6 && dims[1][0] === 600 && dims[1][1] === 800;
+      const shown = await ev(() => document.querySelector('#edPhotosView img').naturalWidth);
+      if (!(back && sent)) console.log('   apply', tile, dims);
+      return back && sent && Math.abs(shown - 300) < 6 && await visible('edReview'); } },
+  { sel: '#edCropReset', does: 'goes back to the whole page (and is disabled when it already is)', test: async () => {
+      await STATES['editor-crop']();
+      const off = await ev(() => document.getElementById('edCropReset').disabled);
+      const r = await cropRect();
+      await drag(r.ax + 4, r.ay + 4, r.aw / 3, r.ah / 3, 300);
+      const on = await ev(() => !document.getElementById('edCropReset').disabled);
+      await tap('#edCropReset');
+      const r2 = await cropRect();
+      return off && on && Math.abs(r2.w - r2.aw) < 2 && Math.abs(r2.h - r2.ah) < 2 && r2.x < 1 && await ev(() => document.getElementById('edCropReset').disabled); } },
   { sel: '#grpSentence', does: 'reveals prose sentence by sentence', test: async () => {
       await STATES['sheet-from-contemplation'](); await tap('#grpSentence'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
@@ -275,7 +353,7 @@ const AFFORDANCES = [
 const screen = () => ev(() => {
   const vis = id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; };
   if (vis('sheet')) return 'sheet';
-  if (vis('editor')) return ['edChoose', 'edPagesStep', 'edPasteStep', 'edWorking', 'edReview'].find(vis) || 'editor?';
+  if (vis('editor')) return ['edChoose', 'edPagesStep', 'edCropStep', 'edPasteStep', 'edWorking', 'edReview'].find(vis) || 'editor?';
   if (vis('contemplation')) return 'text';
   if (vis('catalogue')) return 'catalogue';
   return '?';
@@ -293,10 +371,21 @@ const PATHS = [
   ['catalogue → options → paste → review', () => STATES.catalogue(), [
     () => tap('#addBtn'), () => tap('#edPaste'),
     async () => { await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1700); }]],
+  ['catalogue → options → a photo (straight to cropping it)', () => STATES.catalogue(), [
+    () => tap('#addBtn'),
+    async () => { await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300); }]],
+  ['catalogue → options → pages → add one more photo (cropping it)', () => STATES.catalogue(), [
+    () => tap('#addBtn'),
+    async () => { await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
+    async () => { await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300); }]],
   ['catalogue → options → pages → review', () => STATES.catalogue(), [
     () => tap('#addBtn'),
-    async () => { await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300); },
+    async () => { await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
     async () => { await tap('#edReadPages'); await page.waitForTimeout(1900); }]],
+  ['catalogue → options → pages → crop a page', () => STATES.catalogue(), [
+    () => tap('#addBtn'),
+    async () => { await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
+    () => tap('#edPages li:nth-child(2) .ed-page-open')]],
   ['catalogue → text → preferences', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#settingsBtn')]],
   ['catalogue → own poem → preferences', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn')]],
   ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
@@ -368,6 +457,85 @@ const CONVENTIONS = [
   { name: '"Começar de novo" returns to the options, and Back then leaves', test: async () => {
       await STATES['editor-review'](); await tap('#edDiscard'); const opts = await visible('edChoose');
       const same = await back(); return opts && same && await visible('catalogue'); } },
+  { name: 'Back (or ‹) from cropping returns to the pages and leaves the page as it was', test: async () => {
+      await STATES['editor-crop']();
+      const r = await cropRect(); await drag(r.ax + r.aw - 4, r.ay + r.ah - 4, -r.aw / 2, -r.ah / 2, 300);
+      const same = await back();
+      const a = await visible('edPagesStep') && !/recortada/.test(await ev(() => document.querySelector('#edPages li img').alt));
+      await tap('#edPages li:nth-child(1) .ed-page-open'); const r2 = await cropRect();
+      const fresh = Math.abs(r2.w - r2.aw) < 2; // reopening starts from the page as it is, not the abandoned box
+      await drag(r2.ax + r2.aw - 4, r2.ay + r2.ah - 4, -r2.aw / 2, -r2.ah / 2, 300);
+      await tap('#edBack');
+      const b = await visible('edPagesStep') && !/recortada/.test(await ev(() => document.querySelector('#edPages li img').alt));
+      await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const dims = await ev(() => window.__lastDims);
+      return same && a && fresh && b && dims[0][0] === 600; } },
+  { name: 'right after a photo, Back (or ‹) drops it, as the camera\'s own cancel would; "Usar" keeps it', test: async () => {
+      await STATES['editor-choose'](); await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300);
+      const a = await visible('edCropStep'); const same = await back();
+      const dropped = await visible('edChoose') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 0;
+      await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300); await tap('#edBack');
+      const dropped2 = await visible('edChoose');
+      await STATES['editor-pages'](); await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300);
+      const same2 = await back();
+      const kept2 = await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 2;
+      await page.setInputFiles('#edFile', [PAGE]); await page.waitForTimeout(300); await tap('#edCropApply');
+      const kept3 = await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 3;
+      const same3 = await back(); // after "Usar", Back goes to the options, not into the cropper again
+      if (!(a && same && dropped && dropped2 && same2 && kept2 && kept3 && same3)) console.log('   snap', { a, same, dropped, dropped2, same2, kept2, kept3 });
+      return a && same && dropped && dropped2 && same2 && kept2 && kept3 && same3 && await visible('edChoose'); } },
+  { name: 'a cropped page reopens with its crop, and can be cropped again', test: async () => {
+      await STATES['editor-crop']();
+      const r = await cropRect(); await drag(r.ax + r.aw - 4, r.ay + r.ah - 4, -r.aw / 2, -r.ah / 2, 300);
+      await tap('#edCropApply'); await tap('#edPages li:nth-child(1) .ed-page-open');
+      const r2 = await cropRect();
+      return Math.abs(r2.w - r2.aw / 2) < 8 && Math.abs(r2.h - r2.ah / 2) < 8; } },
+  { name: 'reorder: press and hold a text, drag it down, let go — it moves there (not opened), and stays after reload', test: async () => {
+      await STATES.catalogue();
+      const before = await titles();
+      const b = await box('.cat-list li[data-own]');
+      await hold(b.x + b.width / 2, b.y + b.height / 2, b.height * 1.1);
+      const after = await titles();
+      const moved = JSON.stringify(after) === JSON.stringify([before[1], before[0]]) && await visible('catalogue') && !(await visible('contemplation'));
+      await page.reload(); await page.waitForTimeout(400);
+      const kept = JSON.stringify(await titles()) === JSON.stringify(after);
+      const synced = await ev(() => JSON.parse(localStorage.getItem('contemplacoes.v1')).order.join(','));
+      await tap('.cat-item'); // and a tap afterwards opens normally
+      const opens = await visible('contemplation') && (await ev(() => Store.get().currentId)) === after[0];
+      if (!(moved && kept && opens)) console.log('   reorder', before, after, synced);
+      return moved && kept && opens && synced.startsWith(after.join(',')); } },
+  { name: 'reorder: a quick drag still scrolls the list and moves nothing; a quick tap still opens', test: async () => {
+      await STATES['catalogue-long']();
+      const before = await titles();
+      const c = await center('#catList'); await drag(c.x, c.y + 100, 0, -250);
+      const scrolled = await ev(() => document.getElementById('catList').scrollTop > 50);
+      const same = JSON.stringify(await titles()) === JSON.stringify(before);
+      await tap('.cat-list li[data-own]:nth-child(6) .cat-item');
+      return scrolled && same && await visible('contemplation'); } },
+  { name: 'reorder: holding a lifted text near the bottom edge scrolls the list, so it can go far', test: async () => {
+      await STATES['catalogue-long']();
+      const before = await titles();
+      const b = await box('.cat-list li[data-own]'); const l = await box('#catList');
+      await hold(b.x + b.width / 2, b.y + b.height / 2, l.y + l.height - 20 - (b.y + b.height / 2), { rest: 1500 });
+      const after = await titles();
+      return after.indexOf(before[0]) > 6 && after.length === before.length; } },
+  { name: 'reorder: dragging with a mouse moves a text; Escape mid-drag puts it back; Alt+↑/↓ moves the focused one', test: async () => {
+      await STATES.catalogue();
+      const before = await titles();
+      const b = await box('.cat-list li[data-own]');
+      await page.mouse.move(b.x + 40, b.y + b.height / 2); await page.mouse.down();
+      for (let k = 1; k <= 10; k++) { await page.mouse.move(b.x + 40, b.y + b.height / 2 + b.height * 1.1 * k / 10); await page.waitForTimeout(20); }
+      await page.mouse.up(); await page.waitForTimeout(500);
+      const mouse = JSON.stringify(await titles()) === JSON.stringify([before[1], before[0]]) && !(await visible('contemplation'));
+      const b2 = await box('.cat-list li[data-own]');
+      await page.mouse.move(b2.x + 40, b2.y + b2.height / 2); await page.mouse.down();
+      for (let k = 1; k <= 10; k++) { await page.mouse.move(b2.x + 40, b2.y + b2.height / 2 + b2.height * 1.1 * k / 10); await page.waitForTimeout(20); }
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.mouse.up(); await page.waitForTimeout(400);
+      const esc = JSON.stringify(await titles()) === JSON.stringify([before[1], before[0]]);
+      await page.focus('.cat-list li[data-own]:nth-child(1) .cat-item'); await page.keyboard.press('Alt+ArrowDown'); await page.waitForTimeout(200);
+      const keys = JSON.stringify(await titles()) === JSON.stringify(before) && (await ev(() => document.activeElement.dataset.id)) === before[1];
+      if (!(mouse && esc && keys)) console.log('   mouse/keys', { mouse, esc, keys });
+      return mouse && esc && keys; } },
   { name: 'system Back from editing a text returns to that text', test: async () => {
       await STATES['sheet-own-poem'](); await tap('#editText'); const same = await back();
       return same && await visible('contemplation') && !(await visible('editor')); } },

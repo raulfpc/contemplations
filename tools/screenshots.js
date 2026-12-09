@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
-const { OUT, launch, openPage } = require('./lib');
+const { OUT, launch, openPage, makePng } = require('./lib');
 
 const SIZES = (process.env.SIZES || '360x640,390x760,430x860,844x390,1280x800').split(',');
 const STEPS = (process.env.STEPS || '0,2,7').split(',').map(Number);
@@ -42,6 +42,24 @@ const dir = path.join(OUT, 'shots');
       }
       await page.click('#modeRead'); await page.waitForTimeout(300); await shot(`${scheme}-${s}-read`);
       await page.click('#modeMem'); await page.click('#settingsBtn'); await page.waitForTimeout(350); await shot(`${scheme}-${s}-settings`);
+      // The catalogue with a text lifted for reordering, and a page being cropped.
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.click('#backBtn'); await page.waitForTimeout(300);
+      const row = await page.locator('.cat-list li[data-own]').first().boundingBox();
+      await page.mouse.move(row.x + 60, row.y + row.height / 2); await page.mouse.down();
+      await page.mouse.move(row.x + 60, row.y + row.height * 0.9, { steps: 6 }); await page.waitForTimeout(250);
+      await shot(`${scheme}-${s}-reorder`);
+      await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(400);
+      await page.click('#addBtn'); await page.waitForTimeout(250);
+      await page.setInputFiles('#edFile', [{ name: 'p.png', mimeType: 'image/png', buffer: makePng(900, 1200) }]); await page.waitForTimeout(300);
+      const a = await page.locator('#edCrop').boundingBox();
+      if (a) {
+        await page.mouse.move(a.x + a.width - 3, a.y + a.height - 3); await page.mouse.down();
+        await page.mouse.move(a.x + a.width * 0.8, a.y + a.height * 0.55, { steps: 6 }); await page.mouse.up();
+        await page.mouse.move(a.x + 3, a.y + 3); await page.mouse.down();
+        await page.mouse.move(a.x + a.width * 0.12, a.y + a.height * 0.2, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200);
+        await shot(`${scheme}-${s}-crop`);
+        await page.click('#edCropApply'); await page.waitForTimeout(500); await shot(`${scheme}-${s}-pages`);
+      }
       if (errors.length) console.log(s, scheme, 'page errors:', errors);
       await ctx.close();
     }

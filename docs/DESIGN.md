@@ -219,3 +219,24 @@ The owner wanted to share the link without visitors getting his library.
   (`?q=` and `#titulo=Ola` arrived empty, `#ola` arrived). So the chat answers with one code block in a fixed format (`TÍTULO:`, `TIPO:`,
   `---`, text). When the chat link is tapped, the app is already waiting in the paste box. Pasting the block opens
   the review with everything filled in, and the reader only taps "Guardar". An ordinary paste works as before.
+
+## Reordering the list and cropping photos (2026-12-09)
+
+- **Reordering.** Press and hold a text in the catalogue (420 ms, before the browser's own long press at
+  ~500 ms) until it lifts, move it, let go. A quick tap still opens it, and a quick drag still scrolls the list
+  (any movement over 10 px before the lift cancels it). Near the list's top or bottom edge the list scrolls by
+  itself, so a text can travel the whole list. A mouse drags directly (6 px), Alt+↑/↓ moves the focused text,
+  and Escape puts a dragged text back. No grip handles: every row would carry one for something done rarely,
+  and the long press is the platform's own convention for lists. The order is `Store.order` (ids), synced with
+  the rest of the state to `data/users/<uid>/state`. Texts not in it (new ones, ones from another device) follow
+  at the end, oldest first, and ids not shown are kept so that another device's texts keep their places.
+- **Cropping.** The phone's camera owns its "retry / OK" screen, so the page cannot put anything there (the
+  owner asked for it there, 2026-12-09). An in-page camera (`getUserMedia`) was offered and declined: it needs
+  a new permission, may not work in every version of the mobile app, and gives worse photos for small print.
+  So as soon as the camera's OK hands back one photo, the app opens it with the crop frame on it, "Tirar outra"
+  (the next photo replaces this page), "Página inteira" and "Usar". Back or ‹ there drops the new photo, as the
+  camera's own cancel would. Several photos chosen at once go to the pages, where tapping a page crops it
+  (layer `edcrop`; Back leaves the page as it was). Corners and sides resize (26 px reach for fingers), inside
+  moves, the dimmed part draws a new crop. The crop is kept as fractions of the upright photo, and the cropped
+  part is what is sent to Claude and shown in the review. Opened from the options, the cropper takes the pages'
+  place in history, so Back returns to the options exactly. In short landscape the photo sits beside the buttons.

@@ -106,6 +106,8 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     const chooser = p.waitForEvent('filechooser');
     await p.tap('#edAddPage'); const fc = await chooser;
     await fc.setFiles({ name: 'p3.png', mimeType: 'image/png', buffer: png() }); await p.waitForTimeout(200);
+    check(await vis(p, 'edCropStep'), 'B: one new photo (as the camera returns it) opens straight in the cropper');
+    await p.tap('#edCropApply'); await p.waitForTimeout(300);
     check(await pagesN() === 3 && (await p.evaluate(() => [...document.querySelectorAll('.ed-page-n')].map(n => n.textContent).join(''))) === '123', 'B: "Adicionar página" adds the next page, numbered in order');
     await p.tap('#edPages li:nth-child(2) .ed-remove'); await p.waitForTimeout(200);
     check(await pagesN() === 2 && (await txt(p, 'edReadPages')) === 'Ler as 2 páginas', 'B: a page can be taken out, and the rest renumber');
@@ -164,7 +166,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await r.tap('#addBtn'); await r.waitForTimeout(300);
     check(await vis(r, 'edChoose'), 'B: with nothing in progress, + opens the options');
     await r.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
-    await r.waitForTimeout(200); await r.tap('#edReadPages'); await r.waitForTimeout(200);
+    await r.waitForTimeout(200); await r.tap('#edCropApply'); await r.waitForTimeout(300); await r.tap('#edReadPages'); await r.waitForTimeout(200);
     await r.tap('#edCancel'); await r.waitForTimeout(200);
     check(await vis(r, 'edPagesStep') && await r.evaluate(() => document.querySelectorAll('#edPages li').length) === 1, 'B: Cancelar while reading returns to the pages, all kept');
     await r.tap('#edReadPages'); await r.waitForTimeout(3400);
@@ -273,7 +275,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
       mock: { sample: { photos: PHOTO_RESULT, tiers: ['default', 'quick'], imageBytes: LIMIT, delayMs: 50 }, db: { writable: true } } });
     await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
     await p.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: photo }]);
-    await p.waitForTimeout(300); await p.tap('#edReadPages'); await p.waitForTimeout(2500);
+    await p.waitForTimeout(300); await p.tap('#edCropApply'); await p.waitForTimeout(300); await p.tap('#edReadPages'); await p.waitForTimeout(2500);
     const call = await p.evaluate(() => window.__lastSample);
     check(call && call.tier === 'default', 'F: where "complex" is not offered (Free plan), photos are read on the everyday model family');
     check(call && call.bytes > 0 && call.bytes <= LIMIT, `F: pages are made smaller to fit what this view accepts (${call && call.bytes} ≤ ${LIMIT} bytes, from ${photo.length})`);
@@ -285,13 +287,13 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
       mock: { sample: { photos: { error: 'transform_error' } }, db: { writable: true } } });
     await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
     await p.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
-    await p.waitForTimeout(200); await p.tap('#edReadPages'); await p.waitForTimeout(400);
+    await p.waitForTimeout(200); await p.tap('#edCropApply'); await p.waitForTimeout(300); await p.tap('#edReadPages'); await p.waitForTimeout(400);
     check(await vis(p, 'edPagesStep') && /\(transform_error\)$/.test(await txt(p, 'edPagesError')), 'F: an unexpected failure shows its code, small, so it can be reported');
     const { page: q } = await openPage(browser, { open: false, touch: true,
       mock: { sample: { photos: { error: 'invalid_json' } }, db: { writable: true } } });
     await q.waitForTimeout(300); await q.tap('#addBtn'); await q.waitForTimeout(400);
     await q.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
-    await q.waitForTimeout(200); await q.tap('#edReadPages'); await q.waitForTimeout(400);
+    await q.waitForTimeout(200); await q.tap('#edCropApply'); await q.waitForTimeout(300); await q.tap('#edReadPages'); await q.waitForTimeout(400);
     check(/incompleta/.test(await txt(q, 'edPagesError')), 'F: a reply cut short says so, and suggests fewer pages');
   }
 

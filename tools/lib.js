@@ -51,6 +51,22 @@ async function launch() {
   return chromium.launch();
 }
 
+// A valid PNG, w×h, a page-like pattern (dark "lines" of text on light paper), for photo and crop tests.
+function makePng(w = 600, h = 800) {
+  const zlib = require('zlib');
+  const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  const crc = b => { let x = 0xffffffff; for (const v of b) x = t[(x ^ v) & 0xff] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+  const chunk = (type, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(type), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc(h * (w * 3 + 1));
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    const ink = y % 40 > 26 && y % 40 < 36;
+    for (let x = 0; x < w; x++) { const v = ink && x > w * 0.1 && x < w * 0.9 && (x >> 4) % 5 ? 60 : 236; raw.fill(v, y * (w * 3 + 1) + 1 + x * 3, y * (w * 3 + 1) + 4 + x * 3); }
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 // The test poem (Fernando Pessoa, "Autopsicografia", public domain) as an own text.
 const POEM_TEXT = fs.readFileSync(path.join(__dirname, 'fixtures', 'autopsicografia.txt'), 'utf8').trim();
 const POEM = {
@@ -74,6 +90,8 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
         window.__sampleCalls = (window.__sampleCalls || 0) + 1;
         window.__lastSample = { input: String(input), images: opts.images ? opts.images.length : 0, tier: opts.modelTier,
           bytes: opts.images ? [...opts.images].reduce((n, b) => n + b.size, 0) : 0 };
+        // The size of each image sent, to check crops.
+        if (opts.images) window.__lastDims = await Promise.all([...opts.images].map(b => createImageBitmap(b).then(i => [i.width, i.height]).catch(() => null)));
         if (sample.tiers && opts.modelTier && !sample.tiers.includes(opts.modelTier)) return reject('invalid_request');
         await new Promise((res, rej) => {
           const t = setTimeout(res, sample.delayMs || 50);
@@ -149,4 +167,4 @@ function finish() {
   console.log('\nAll checks passed');
 }
 
-module.exports = { ROOT, PAGE, OUT, POEM, POEM_TEXT, TEXTS, buildPreview, launch, openPage, mockClaude, check, finish };
+module.exports = { ROOT, PAGE, OUT, makePng, POEM, POEM_TEXT, TEXTS, buildPreview, launch, openPage, mockClaude, check, finish };
