@@ -290,17 +290,6 @@ const AFFORDANCES = [
       await tap('#edCropReset');
       const r2 = await cropRect();
       return off && on && Math.abs(r2.w - r2.aw) < 2 && Math.abs(r2.h - r2.ah) < 2 && r2.x < 1 && await ev(() => document.getElementById('edCropReset').disabled); } },
-  { sel: '#edCropRotate', does: 'turns the photo a quarter clockwise, the crop with it; only the turned crop is sent', test: async () => {
-      await STATES['editor-crop']();
-      const r = await cropRect(); await drag(r.ax + r.aw - 4, r.ay + r.ah - 4, -r.aw / 2, -r.ah / 2, 300); // top-left quarter
-      await tap('#edCropRotate'); await page.waitForTimeout(400);
-      const r2 = await cropRect();
-      const turned = (await ev(() => document.getElementById('edCropImg').naturalWidth)) === 800 && r2.aw > r2.ah
-        && Math.abs(r2.x - r2.aw / 2) < 8 && r2.y < 4 && Math.abs(r2.w - r2.aw / 2) < 8 && Math.abs(r2.h - r2.ah / 2) < 8; // now top-right
-      await tap('#edCropApply'); await tap('#edReadPages'); await page.waitForTimeout(1900);
-      const dims = await ev(() => window.__lastDims);
-      if (!turned) console.log('   rotate', r2);
-      return turned && Math.abs(dims[0][0] - 400) < 6 && Math.abs(dims[0][1] - 300) < 6 && dims[1][0] === 600; } },
   { sel: '#photoNotesBtn', does: 'opens the reader\'s instructions for Claude', test: async () => {
       await STATES['sheet-from-catalogue'](); await tap('#photoNotesBtn');
       return await visible('notesView') && await visible('notesArea'); } },

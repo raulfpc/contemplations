@@ -312,7 +312,6 @@ svg { display: block; }
 .editor { display: flex; flex-direction: column; }
 .ed-bar { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; height: 56px; align-items: center; flex: none; }
 .ed-bar #edBack { margin-left: -8px; }
-.ed-bar #edCropRotate { grid-column: 3; margin-right: -8px; justify-self: end; }
 .ed-bar .top-label { grid-area: auto; grid-column: 2; justify-self: center; margin: 0; font-size: 17px; font-weight: 600; color: var(--muted); }
 .ed-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 32px; }
 .ed-step { display: grid; gap: 12px; max-width: 34em; margin: 0 auto; padding-top: 8px; }
@@ -524,9 +523,6 @@ a.ed-option { color: inherit; text-decoration: none; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <p class="top-label" id="edHeading">Novo texto</p>
-      <button class="icon-btn" id="edCropRotate" aria-label="Rodar a fotografia" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4"/><path d="M19.5 4.5v4h-4"/></svg>
-      </button>
     </div>
     <div class="ed-body" id="edBody">
       <div class="ed-step" id="edChoose">
@@ -558,7 +554,7 @@ a.ed-option { color: inherit; text-decoration: none; }
         <button class="btn primary" id="edReadPages">Ler as páginas</button>
       </div>
       <div class="ed-step ed-crop-step" id="edCropStep" hidden>
-        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o texto a transcrever, ou desenha um recorte novo sobre a fotografia. Se estiver de lado, roda-a com o botão lá em cima.</p>
+        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o texto a transcrever, ou desenha um recorte novo sobre a fotografia.</p>
         <div class="crop" id="edCrop"><img id="edCropImg" alt=""><div class="crop-box" id="edCropBox"><i></i><i></i><i></i><i></i></div></div>
         <div class="crop-actions">
           <button class="btn" id="edCropRetake">Tirar outra</button>
@@ -1019,6 +1015,7 @@ const Importer = (() => {
       title: String(r.title || "").trim(), author: String(r.author || "").trim(),
       kind: r.kind === "prose" ? "prose" : "poem", stanzas,
       doubts: Array.isArray(r.doubts) ? r.doubts.map(d => String(d).trim()).filter(Boolean) : [],
+      turn: Array.isArray(r.turn) ? r.turn.map(t => [0, 90, 180, 270].includes(+t) ? +t : 0) : [],
       notes: Array.isArray(r.notes) ? r.notes.map(n => String(n).trim()).filter(Boolean).slice(0, 5) : []
     };
   }
@@ -1056,12 +1053,12 @@ The text:
 - "title" and "author": as printed, or "" when not shown. Do not repeat them in "stanzas". Headings are never stanzas.
 - If the pages also show part of a different text (for example the end of the previous prayer above this one's heading, or the start of the next), leave it out.
 - "doubts": only words or short phrases (at most four words each) you could not read with certainty, copied exactly as you wrote them in "stanzas". No explanations here. Empty if none.
-- A photograph may be sideways or upside down: read it the right way up.
+- A photograph may be sideways or upside down: read it the right way up, and say in "turn", for each photograph in order, how many degrees clockwise it must be turned to read upright: 0, 90, 180 or 270.
 - A new paragraph shows as an indented first line or extra space before it. A line that starts at the margin, with no extra space before it, continues the paragraph, even after a sentence that ended at the end of the previous line.
 - The reader may have cropped each photograph to exactly the part to transcribe, so a page can start or end mid-page; that is not missing text.
 - "notes": at most three short notes for the reader, only about something they could not easily see for themselves and should really check: text you left out, a sentence or word clearly cut off at the edge of a page, an unclear page order. Do not write a note when the photographs are clear. Write them in European Portuguese, addressing the reader as "tu" (for example "Confere…", never "Confirme…"). Empty if none.
 
-Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "prose", "stanzas": [[string]], "doubts": [string], "notes": [string]}`;
+Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "prose", "stanzas": [[string]], "doubts": [string], "notes": [string], "turn": [number]}`;
 
   async function fromPaste(raw, signal) {
     const fallback = local(raw);
@@ -1089,7 +1086,7 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
     // Doubts must be words that are really in the transcription; anything else is not a word to check.
     const body = r.stanzas.flat().join(" ");
     const doubts = r.doubts.filter(d => d.length <= 40 && d.split(/\s+/).length <= 4 && body.includes(d)).slice(0, 12);
-    return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts, notes: r.notes, how: "photos" };
+    return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts, notes: r.notes, turn: r.turn, how: "photos" };
   }
 
   return { photoLimits, photoStatus, fromPaste, fromPhotos, local, ownNotes, available: async () => !!(await sampler()) };
@@ -1871,7 +1868,6 @@ const App = (() => {
   function step(name) {
     ed.step = name;
     for (const s of STEPS) $(s).hidden = s !== name;
-    $("edCropRotate").hidden = name !== "edCropStep";
     $("edHeading").textContent = name === "edCropStep" && crop ? `Recortar a página ${crop.k + 1}` : ed.mode === "edit" ? "Editar texto" : "Novo texto";
     $("edBody").scrollTop = 0;
   }
@@ -2050,8 +2046,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   function replacePage(k, file) {
     const pg = pages[k]; if (!pg) return;
     freePage(pg);
-    Object.assign(pg, { file, url: URL.createObjectURL(file), crop: null, view: null, rot: 0, turned: {} });
-    if (crop && crop.k === k && ed.step === "edCropStep") { crop.box = { ...FULL }; crop.rot = 0; showCrop(); }
+    Object.assign(pg, { file, url: URL.createObjectURL(file), crop: null, view: null, upright: null });
+    if (crop && crop.k === k && ed.step === "edCropStep") { crop.box = { ...FULL }; showCrop(); }
   }
   function renderPages() {
     const ol = $("edPages");
@@ -2081,7 +2077,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     $("edReadPages").textContent = pages.length > 1 ? `Ler as ${pages.length} páginas` : "Ler a página";
   }
   // Phone photos are large: send each page upright, only its cropped part, at most 2200 px on its long side.
-  async function shrink(pg, max = 2200, q = 0.88) { return drawPage(pg.file, pg.crop, pg.rot || 0, max, q); }
+  async function shrink(pg, max = 2200, q = 0.88) { return drawPage(pg.file, pg.crop, 0, max, q); }
   // The photo turned by rot (0, 90, 180 or 270 degrees clockwise), then the crop (fractions of the turned
   // photo), at most max px on its long side. An untouched small photo is sent as it is.
   async function drawPage(file, cr, rot, max, q) {
@@ -2108,7 +2104,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   // Everything a page holds that must be let go of.
   function freePage(pg) {
     URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
-    for (const u of Object.values(pg.turned || {})) URL.revokeObjectURL(u);
+    if (pg.upright) URL.revokeObjectURL(pg.upright);
   }
 
   /* ---- cropping a page: only the block of text to transcribe goes to Claude ----
@@ -2120,7 +2116,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   let crop = null, replacing = null; // crop: { k: page index, box }; replacing: the page "Tirar outra" replaces
   function openCrop(k, layered = true) {
     if (!pages[k]) return;
-    crop = { k, box: { ...(pages[k].crop || FULL) }, rot: pages[k].rot || 0 };
+    crop = { k, box: { ...(pages[k].crop || FULL) } };
     if (layered) pushLayer("edcrop");
     showCrop();
   }
@@ -2137,27 +2133,24 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     }
     crop = null;
   }
-  async function showCrop() {
-    const img = $("edCropImg"), pg = pages[crop.k], rot = crop.rot;
+  function showCrop() {
+    const img = $("edCropImg"), url = pages[crop.k].url;
     step("edCropStep");
     img.onload = layoutCrop;
-    let url = pg.url;
-    if (rot) { // a turned copy to crop on (made once per page and angle)
-      pg.turned = pg.turned || {};
-      if (!pg.turned[rot]) pg.turned[rot] = URL.createObjectURL(await drawPage(pg.file, null, rot, 1600, 0.85));
-      if (!crop || crop.rot !== rot || pages[crop.k] !== pg) return; // turned again, or left, meanwhile
-      url = pg.turned[rot];
-    }
     if (img.dataset.src !== url) { img.dataset.src = url; img.src = url; }
     layoutCrop();
   }
-  // A quarter turn clockwise: the photo and the crop on it turn together.
-  function rotateCrop() {
-    if (!crop) return;
-    const b = crop.box;
-    crop.box = { x: 1 - (b.y + b.h), y: b.x, w: b.h, h: b.w };
-    crop.rot = (crop.rot + 90) % 360;
-    showCrop();
+  // A crop box (fractions of the photo) as it lies on the photo turned by deg clockwise.
+  function turnBox(b, deg) {
+    for (let k = 0; k < deg / 90; k++) b = { x: 1 - (b.y + b.h), y: b.x, w: b.h, h: b.w };
+    return b;
+  }
+  // For the review: the page as sent, turned the way Claude says reads upright (photos are sent as taken).
+  async function uprightView(pg, deg) {
+    if (!deg) return pg.view || pg.url;
+    if (pg.upright) URL.revokeObjectURL(pg.upright);
+    pg.upright = URL.createObjectURL(await drawPage(pg.file, turnBox(pg.crop || FULL, deg), deg, 1400, 0.85));
+    return pg.upright;
   }
   // The photo as large as fits between the help text and the buttons, without scrolling.
   function layoutCrop() {
@@ -2185,9 +2178,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     const pg = pages[crop.k], full = isFull(crop.box);
     if (pg.view) { URL.revokeObjectURL(pg.view); pg.view = null; }
     pg.crop = full ? null : { ...crop.box };
-    pg.rot = crop.rot;
     pg.fresh = false;
-    if (pg.crop || pg.rot) pg.view = URL.createObjectURL(await shrink(pg, 1400, 0.85)); // the thumbnail and the review show what is sent
+    if (pg.crop) pg.view = URL.createObjectURL(await shrink(pg, 1400, 0.85)); // the thumbnail and the review show what is sent
     crop = null;
     if (layer() === "edcrop") history.back(); else showSource();
   }
@@ -2248,7 +2240,6 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     a.addEventListener("contextmenu", e => e.preventDefault());
     $("edCropReset").addEventListener("click", () => { if (crop) { crop.box = { ...FULL }; drawCrop(); } });
     $("edCropApply").addEventListener("click", applyCrop);
-    $("edCropRotate").addEventListener("click", rotateCrop);
     $("edCropRetake").addEventListener("click", () => { if (crop) { replacing = crop.k; $("edFile").click(); } });
     window.addEventListener("resize", () => { if (ed.step === "edCropStep") layoutCrop(); });
   }
@@ -2269,7 +2260,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
       if (ac.signal.aborted) return;
       const r = await Importer.fromPhotos(blobs, ac.signal);
       if (ac.signal.aborted) return;
-      r.photos = pages.map(pg => pg.view || pg.url);
+      r.photos = await Promise.all(pages.map((pg, i) => uprightView(pg, r.turn[i] || 0)));
       if (layer() === "ed2") pushLayer("ed3");
       review(r);
     } catch (e) {

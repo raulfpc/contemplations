@@ -245,9 +245,11 @@ The owner wanted to share the link without visitors getting his library.
 
 - **Effort "high"** on photo reading (owner's request). Still no model named: `modelTier` "complex" where
   offered, else "default". Pastes keep the platform's default effort.
-- **Turning.** The owner's photos reached Claude sideways (the review shows exactly what is sent), and the notes
-  came back with doubts about paragraphs that were clear to him. The cropper's bar now has a turn button (a
-  quarter clockwise; the crop turns with the photo). `pg.rot` + `pg.crop` are applied together in `drawPage`.
+- **Turning is the app's job, not the reader's.** The owner's photos reached Claude sideways, and the notes came
+  back with doubts that confused him. A manual turn button was tried and removed the same day: the owner does
+  not want to turn photos by hand, and Claude reads them either way. Photos are sent as taken. Claude answers
+  `turn` (degrees clockwise to read each photo upright), and the review shows each page turned that way
+  (`uprightView`, `turnBox` for the crop), so the photos beside the text read normally.
 - **Fewer, better notes.** The prompt now says photos may be sideways, that a paragraph starts only with an
   indent or extra space, that a cropped page may start or end mid-page, and to write notes only for something the
   reader should really check, in European Portuguese addressing them as "tu".

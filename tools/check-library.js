@@ -6,7 +6,7 @@
 // Claude and the store are stand-ins (tools/lib.js mockClaude); what is tested is
 // the app's behaviour around them, including refusing a structure that changed words.
 const zlib = require('zlib');
-const { launch, openPage, POEM_TEXT, check, finish } = require('./lib');
+const { launch, openPage, makePng, POEM_TEXT, check, finish } = require('./lib');
 
 // A tiny valid PNG to "photograph".
 function png() {
@@ -295,6 +295,24 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     await q.setInputFiles('#edFile', [{ name: 'p1.png', mimeType: 'image/png', buffer: png() }]);
     await q.waitForTimeout(200); await q.tap('#edCropApply'); await q.waitForTimeout(300); await q.tap('#edReadPages'); await q.waitForTimeout(400);
     check(/incompleta/.test(await txt(q, 'edPagesError')), 'F: a reply cut short says so, and suggests fewer pages');
+  }
+
+  /* ---------- G. photos taken sideways are shown upright in the review, without the reader turning them ---------- */
+  {
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true,
+      mock: { sample: { photos: { ...PHOTO_RESULT, turn: [90, 0] }, delayMs: 50 }, db: { writable: true } } });
+    await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
+    const pg = { mimeType: 'image/png', buffer: makePng(600, 800) };
+    await p.setInputFiles('#edFile', [{ name: 'a.png', ...pg }, { name: 'b.png', ...pg }]); await p.waitForTimeout(300);
+    check(!(await p.evaluate(() => !!document.getElementById('edCropRotate'))), 'G: there is no turn button to press: turning is the app\'s job');
+    await p.tap('#edReadPages'); await p.waitForTimeout(1200);
+    const dims = await p.evaluate(() => [...document.querySelectorAll('#edPhotosView img')].map(i => [i.naturalWidth, i.naturalHeight]));
+    const sent = await p.evaluate(() => window.__lastDims);
+    check(dims.length === 2 && dims[0][0] === 800 && dims[0][1] === 600 && dims[1][0] === 600, 'G: the page Claude found sideways is shown turned upright; the other as it was (' + JSON.stringify(dims) + ')');
+    check(sent[0][0] === 600 && sent[0][1] === 800, 'G: photos are still sent as taken (Claude reads them either way)');
+    const input = await p.evaluate(() => window.__lastSample.input);
+    check(/"turn"/.test(input) && /tu"/.test(input) && /Do not write a note when the photographs are clear/.test(input), 'G: Claude is asked how each photo lies, and for notes only when worth checking, addressing the reader as tu');
+    check(errors.length === 0, 'G: no page errors ' + errors.join('; '));
   }
 
   /* ---------- D. closing the app right after saving ---------- */
