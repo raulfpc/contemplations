@@ -88,7 +88,7 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
         ...(sample.tiers ? { modelTiers: sample.tiers } : {}) }),
       json: async (input, opts = {}) => {
         window.__sampleCalls = (window.__sampleCalls || 0) + 1;
-        window.__lastSample = { input: String(input), images: opts.images ? opts.images.length : 0, tier: opts.modelTier,
+        window.__lastSample = { input: String(input), images: opts.images ? opts.images.length : 0, tier: opts.modelTier, effort: opts.effort,
           bytes: opts.images ? [...opts.images].reduce((n, b) => n + b.size, 0) : 0 };
         // The size of each image sent, to check crops.
         if (opts.images) window.__lastDims = await Promise.all([...opts.images].map(b => createImageBitmap(b).then(i => [i.width, i.height]).catch(() => null)));

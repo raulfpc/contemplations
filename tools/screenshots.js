@@ -25,6 +25,11 @@ const dir = path.join(OUT, 'shots');
       const { ctx, page, errors } = await openPage(browser, { width, height, scheme, open: false });
       const shot = async name => { const f = path.join(dir, name + '.png'); await page.screenshot({ path: f }); made.push(f); };
       await shot(`${scheme}-${s}-catalogue`);
+      await page.click('.cat-head [data-open-settings]'); await page.waitForTimeout(350); await shot(`${scheme}-${s}-cat-settings`);
+      await page.click('#photoNotesBtn'); await page.waitForTimeout(200);
+      await page.fill('#notesArea', 'Quando o título estiver todo em maiúsculas, escreve-o só com as iniciais em maiúscula.');
+      await shot(`${scheme}-${s}-notes`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(350); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.click('.cat-item'); await page.waitForTimeout(200);
       let done = 0;
       for (const n of STEPS) {

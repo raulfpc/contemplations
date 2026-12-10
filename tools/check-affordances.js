@@ -90,6 +90,7 @@ const STATES = {
   'editor-chat-fallback': async () => { await fresh(PREVIEW, '', { nosample: true, noclip: true }); await tap('#addBtn'); await clickChat(); },
   'editor-pages': async () => { await fresh(); await tap('#addBtn'); await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
   'editor-crop': async () => { await STATES['editor-pages'](); await tap('#edPages li:nth-child(1) .ed-page-open'); await page.waitForTimeout(200); },
+  notes: async () => { await fresh(); await tap('.cat-head [data-open-settings]'); await tap('#photoNotesBtn'); },
   'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
   'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
   'editor-review': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1600); },
@@ -289,6 +290,40 @@ const AFFORDANCES = [
       await tap('#edCropReset');
       const r2 = await cropRect();
       return off && on && Math.abs(r2.w - r2.aw) < 2 && Math.abs(r2.h - r2.ah) < 2 && r2.x < 1 && await ev(() => document.getElementById('edCropReset').disabled); } },
+  { sel: '#edCropRotate', does: 'turns the photo a quarter clockwise, the crop with it; only the turned crop is sent', test: async () => {
+      await STATES['editor-crop']();
+      const r = await cropRect(); await drag(r.ax + r.aw - 4, r.ay + r.ah - 4, -r.aw / 2, -r.ah / 2, 300); // top-left quarter
+      await tap('#edCropRotate'); await page.waitForTimeout(400);
+      const r2 = await cropRect();
+      const turned = (await ev(() => document.getElementById('edCropImg').naturalWidth)) === 800 && r2.aw > r2.ah
+        && Math.abs(r2.x - r2.aw / 2) < 8 && r2.y < 4 && Math.abs(r2.w - r2.aw / 2) < 8 && Math.abs(r2.h - r2.ah / 2) < 8; // now top-right
+      await tap('#edCropApply'); await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const dims = await ev(() => window.__lastDims);
+      if (!turned) console.log('   rotate', r2);
+      return turned && Math.abs(dims[0][0] - 400) < 6 && Math.abs(dims[0][1] - 300) < 6 && dims[1][0] === 600; } },
+  { sel: '#photoNotesBtn', does: 'opens the reader\'s instructions for Claude', test: async () => {
+      await STATES['sheet-from-catalogue'](); await tap('#photoNotesBtn');
+      return await visible('notesView') && await visible('notesArea'); } },
+  { sel: '#notesArea', does: 'keeps the instructions (after a reload too) and sends them, with effort high, with every photo reading and in the chat prompt', test: async () => {
+      const NOTE = 'Títulos em maiúsculas: só as iniciais em maiúscula.';
+      await STATES.notes(); await tap('#notesArea'); await page.keyboard.type(NOTE); await page.waitForTimeout(200);
+      await page.reload(); await page.waitForTimeout(400);
+      await tap('.cat-head [data-open-settings]');
+      const summary = (await ev(() => document.getElementById('photoNotesNote').textContent)).includes('Títulos em maiúsculas');
+      await tap('#photoNotesBtn'); const kept = (await page.inputValue('#notesArea')) === NOTE;
+      await back(); await back(); await tap('#addBtn');
+      await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const call = await ev(() => window.__lastSample);
+      const sent = call.input.includes(NOTE) && call.effort === 'high' && call.tier === 'complex';
+      await fresh(PREVIEW, '', { nosample: true }); await tap('.cat-head [data-open-settings]'); await tap('#photoNotesBtn');
+      await tap('#notesArea'); await page.keyboard.type(NOTE); await back(); await back(); await tap('#addBtn');
+      const url = await clickChat();
+      const chat = new URL(url).searchParams.get('q').includes(NOTE) && (await ev(() => navigator.clipboard.readText())).includes(NOTE);
+      if (!(summary && kept && sent && chat)) console.log('   notes', { summary, kept, sent, chat, effort: call.effort });
+      return summary && kept && sent && chat; } },
+  { sel: '#notesBack', does: 'returns to the preferences, still open', test: async () => {
+      await STATES.notes(); await tap('#notesBack');
+      return !(await visible('notesView')) && await sheetOpen() && await visible('catalogue'); } },
   { sel: '#grpSentence', does: 'reveals prose sentence by sentence', test: async () => {
       await STATES['sheet-from-contemplation'](); await tap('#grpSentence'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
@@ -352,6 +387,7 @@ const AFFORDANCES = [
    the screens must come back in exactly the reverse order, and Back must never leave the page early. */
 const screen = () => ev(() => {
   const vis = id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; };
+  if (vis('notesView')) return 'notes';
   if (vis('sheet')) return 'sheet';
   if (vis('editor')) return ['edChoose', 'edPagesStep', 'edCropStep', 'edPasteStep', 'edWorking', 'edReview'].find(vis) || 'editor?';
   if (vis('contemplation')) return 'text';
@@ -389,6 +425,7 @@ const PATHS = [
   ['catalogue → text → preferences', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#settingsBtn')]],
   ['catalogue → own poem → preferences', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn')]],
   ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
+  ['catalogue → preferences → instructions for Claude', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]'), () => tap('#photoNotesBtn')]],
   ['first visit → example poem → preferences', () => STATES['first-visit'](), [() => tap('#emptyExample'), () => tap('#settingsBtn')]],
   ['first visit → options → paste', () => STATES['first-visit'](), [() => tap('#emptyAdd'), () => tap('#edPaste')]],
   ['options → Claude chat (waits in the paste box)', () => fresh(PREVIEW, '', { nosample: true }), [() => tap('#addBtn'), () => clickChat()]],
@@ -420,6 +457,14 @@ const CONVENTIONS = [
       await tap('#settingsBtn'); const b0 = await box('.sheet-panel'); await drag(b0.x + 100, b0.y + 40, 0, 220, 250);
       await tap('#backBtn');
       return await visible('catalogue') && await ev(() => !history.state || history.state.ctp === 'cat'); } },
+  { name: 'Escape on the instructions returns to the preferences; Escape again closes them', test: async () => {
+      await STATES.notes(); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      const a = !(await visible('notesView')) && await sheetOpen();
+      await page.keyboard.press('Escape'); await page.waitForTimeout(450);
+      return a && !(await sheetOpen()) && await visible('catalogue') && await ev(() => !history.state || history.state.ctp === 'cat'); } },
+  { name: 'the instructions are offered only from the catalogue\'s preferences (not inside a text)', test: async () => {
+      await STATES['sheet-from-contemplation'](); const inText = await visible('photoNotesBtn');
+      await STATES['sheet-from-catalogue'](); return !inText && await visible('photoNotesBtn'); } },
   { name: 'Escape closes the sheet', test: async () => {
       await STATES['sheet-from-contemplation'](); await page.keyboard.press('Escape'); await page.waitForTimeout(450);
       return !(await sheetOpen()); } },

@@ -240,3 +240,19 @@ The owner wanted to share the link without visitors getting his library.
   moves, the dimmed part draws a new crop. The crop is kept as fractions of the upright photo, and the cropped
   part is what is sent to Claude and shown in the review. Opened from the options, the cropper takes the pages'
   place in history, so Back returns to the options exactly. In short landscape the photo sits beside the buttons.
+
+## Effort, turning photos, the reader's own instructions (2026-12-10)
+
+- **Effort "high"** on photo reading (owner's request). Still no model named: `modelTier` "complex" where
+  offered, else "default". Pastes keep the platform's default effort.
+- **Turning.** The owner's photos reached Claude sideways (the review shows exactly what is sent), and the notes
+  came back with doubts about paragraphs that were clear to him. The cropper's bar now has a turn button (a
+  quarter clockwise; the crop turns with the photo). `pg.rot` + `pg.crop` are applied together in `drawPage`.
+- **Fewer, better notes.** The prompt now says photos may be sideways, that a paragraph starts only with an
+  indent or extra space, that a cropped page may start or end mid-page, and to write notes only for something the
+  reader should really check, in European Portuguese addressing them as "tu".
+- **The reader's own instructions** (Preferências → Fotografias → Instruções para o Claude), e.g. "titles in
+  all caps: only initial capitals". `Store.photoNotes`, synced per reader. Added to every photo prompt (they win
+  over the default rules: the reader's choice) and to the chat prompt for readers without photo reading. Offered
+  only from the catalogue's preferences (a global setting; the sheet inside a text is already full). Its own
+  layer `notes` above `sheet`: Back, ‹ and Escape return to the sheet. Saved as typed, no Save button.

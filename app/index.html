@@ -305,9 +305,14 @@ svg { display: block; }
 .opt-actions .btn { flex: 1; }
 
 /* ---------- Editor ---------- */
+.notes-view {
+  position: fixed; inset: 0; z-index: 30; background: var(--bg);
+  padding: env(safe-area-inset-top, 0px) var(--gutter-r) env(safe-area-inset-bottom, 0px) var(--gutter-l);
+}
 .editor { display: flex; flex-direction: column; }
 .ed-bar { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; height: 56px; align-items: center; flex: none; }
 .ed-bar #edBack { margin-left: -8px; }
+.ed-bar #edCropRotate { grid-column: 3; margin-right: -8px; justify-self: end; }
 .ed-bar .top-label { grid-area: auto; grid-column: 2; justify-self: center; margin: 0; font-size: 17px; font-weight: 600; color: var(--muted); }
 .ed-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 32px; }
 .ed-step { display: grid; gap: 12px; max-width: 34em; margin: 0 auto; padding-top: 8px; }
@@ -519,7 +524,9 @@ a.ed-option { color: inherit; text-decoration: none; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <p class="top-label" id="edHeading">Novo texto</p>
-      <span aria-hidden="true"></span>
+      <button class="icon-btn" id="edCropRotate" aria-label="Rodar a fotografia" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4"/><path d="M19.5 4.5v4h-4"/></svg>
+      </button>
     </div>
     <div class="ed-body" id="edBody">
       <div class="ed-step" id="edChoose">
@@ -551,7 +558,7 @@ a.ed-option { color: inherit; text-decoration: none; }
         <button class="btn primary" id="edReadPages">Ler as páginas</button>
       </div>
       <div class="ed-step ed-crop-step" id="edCropStep" hidden>
-        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o texto a transcrever, ou desenha um recorte novo sobre a fotografia.</p>
+        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o texto a transcrever, ou desenha um recorte novo sobre a fotografia. Se estiver de lado, roda-a com o botão lá em cima.</p>
         <div class="crop" id="edCrop"><img id="edCropImg" alt=""><div class="crop-box" id="edCropBox"><i></i><i></i><i></i><i></i></div></div>
         <div class="crop-actions">
           <button class="btn" id="edCropRetake">Tirar outra</button>
@@ -621,6 +628,11 @@ a.ed-option { color: inherit; text-decoration: none; }
           <button class="btn danger" id="deleteText">Apagar</button>
         </div>
       </div>
+      <div class="opt" id="optPhotos" hidden>
+        <p class="opt-label">Fotografias</p>
+        <button class="btn" id="photoNotesBtn">Instruções para o Claude</button>
+        <p class="opt-note" id="photoNotesNote"></p>
+      </div>
       <div class="opt">
         <p class="opt-label">Aparência</p>
         <div class="seg" id="themeSeg" role="group" aria-label="Aparência">
@@ -632,6 +644,24 @@ a.ed-option { color: inherit; text-decoration: none; }
       </div>
     </div>
   </div>
+
+  <!-- The reader's own instructions for transcriptions (from Preferências, above it) -->
+  <section class="editor notes-view" id="notesView" hidden>
+    <div class="ed-bar">
+      <button class="icon-btn" id="notesBack" aria-label="Voltar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <p class="top-label">Instruções para o Claude</p>
+    </div>
+    <div class="ed-body" id="notesBody">
+      <div class="ed-step">
+        <p class="ed-lead">O Claude segue estas instruções sempre que transcreve fotografias tuas, além de copiar o texto palavra por palavra.</p>
+        <label class="ed-label" for="notesArea">As tuas instruções</label>
+        <textarea id="notesArea" rows="8" lang="pt" placeholder="Por exemplo: quando o título estiver todo em maiúsculas, escreve-o só com as iniciais em maiúscula (Meditação em Renúncia)."></textarea>
+        <p class="ed-help">Ficam guardadas automaticamente, só para ti.</p>
+      </div>
+    </div>
+  </section>
 
   <span class="measure" id="measure" aria-hidden="true"></span>
   <div class="b bmeasure" id="bmeasure" aria-hidden="true"></div>
@@ -812,7 +842,7 @@ const Cloud = (() => {
 
 const Store = (() => {
   const KEY = "contemplacoes.v1";
-  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", poemGrouping: "line", theme: "auto", through: {}, order: [], updatedAt: 0 };
+  const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", poemGrouping: "line", theme: "auto", through: {}, order: [], photoNotes: "", updatedAt: 0 };
   let state = { ...defaults };
   try {
     const raw = localStorage.getItem(KEY);
@@ -1026,7 +1056,10 @@ The text:
 - "title" and "author": as printed, or "" when not shown. Do not repeat them in "stanzas". Headings are never stanzas.
 - If the pages also show part of a different text (for example the end of the previous prayer above this one's heading, or the start of the next), leave it out.
 - "doubts": only words or short phrases (at most four words each) you could not read with certainty, copied exactly as you wrote them in "stanzas". No explanations here. Empty if none.
-- "notes": at most three short notes for the reader, written in European Portuguese, about anything they should check: text you left out, a text that seems to begin on an earlier page or continue on a later one, an unclear page order. Empty if none.
+- A photograph may be sideways or upside down: read it the right way up.
+- A new paragraph shows as an indented first line or extra space before it. A line that starts at the margin, with no extra space before it, continues the paragraph, even after a sentence that ended at the end of the previous line.
+- The reader may have cropped each photograph to exactly the part to transcribe, so a page can start or end mid-page; that is not missing text.
+- "notes": at most three short notes for the reader, only about something they could not easily see for themselves and should really check: text you left out, a sentence or word clearly cut off at the edge of a page, an unclear page order. Do not write a note when the photographs are clear. Write them in European Portuguese, addressing the reader as "tu" (for example "Confere…", never "Confirme…"). Empty if none.
 
 Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "prose", "stanzas": [[string]], "doubts": [string], "notes": [string]}`;
 
@@ -1041,10 +1074,17 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
     return { title: r.title, author: "", kind: r.kind, text: editable(r.kind, r.stanzas), doubts: [], how: "claude" };
   }
 
+  // The reader's own instructions (Preferências → Instruções para o Claude), added to every transcription.
+  const ownNotes = () => String(Store.get().photoNotes || "").trim();
+  function photosPrompt() {
+    const n = ownNotes();
+    return n ? PHOTOS + `\n\nThe reader's own instructions for transcribing their photographs follow. Follow them; where they differ from the rules above, they win, because they are the reader's choice:\n"""\n${n}\n"""` : PHOTOS;
+  }
   async function fromPhotos(files, signal) {
     const s = await sampler();
     if (!s) throw { code: "not_granted" };
-    const r = shape(await s.json(PHOTOS, { images: [...files], modelTier: await tier(s, "complex"), signal }));
+    // The most capable family this view offers, thinking hard: reading print exactly is worth the wait.
+    const r = shape(await s.json(photosPrompt(), { images: [...files], modelTier: await tier(s, "complex"), effort: "high", signal }));
     if (!r) throw { code: "empty_completion" };
     // Doubts must be words that are really in the transcription; anything else is not a word to check.
     const body = r.stanzas.flat().join(" ");
@@ -1052,7 +1092,7 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
     return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts, notes: r.notes, how: "photos" };
   }
 
-  return { photoLimits, photoStatus, fromPaste, fromPhotos, local, available: async () => !!(await sampler()) };
+  return { photoLimits, photoStatus, fromPaste, fromPhotos, local, ownNotes, available: async () => !!(await sampler()) };
 })();
 
 /* =====================================================================
@@ -1580,6 +1620,27 @@ const App = (() => {
     document.addEventListener("keydown", e => { if (e.key === "Escape" && reorder) drop(false); });
   }
 
+  /* ---- the reader's own instructions for transcriptions ----
+     A screen above the preferences sheet (layer "notes", pushed over "sheet"): Back, ‹ and Escape return
+     to the sheet, still open beneath. Saved as they are typed, in the reader's synced state. */
+  const notesView = $("notesView");
+  function notesSummary() {
+    const n = String(Store.get().photoNotes || "").trim();
+    $("photoNotesNote").textContent = n ? "«" + (n.length > 70 ? n.slice(0, 70).trimEnd() + "…" : n) + "»"
+      : "Como queres que as tuas fotografias sejam transcritas: títulos, maiúsculas, o que deixar de fora.";
+  }
+  function showNotes() {
+    $("notesArea").value = Store.get().photoNotes || "";
+    notesView.hidden = false;
+    $("notesBody").scrollTop = 0;
+  }
+  function hideNotes() { notesView.hidden = true; notesSummary(); }
+  function bindNotes() {
+    $("photoNotesBtn").addEventListener("click", () => { if (layer() === "sheet") { pushLayer("notes"); showNotes(); } });
+    $("notesBack").addEventListener("click", () => { if (layer() === "notes") history.back(); else hideNotes(); });
+    $("notesArea").addEventListener("input", () => Store.set({ photoNotes: $("notesArea").value }));
+  }
+
   /* ---- views ---- */
   function showCatalogue(save = true) {
     releaseWake();
@@ -1707,6 +1768,8 @@ const App = (() => {
     const poem = inText && kindOf(current) === "poem";
     $("optReveal").hidden = !inText;
     $("optText").hidden = !(inText && isOwn(current));
+    $("optPhotos").hidden = inText; // a setting for every text: offered from the catalogue
+    notesSummary();
     disarmDelete();
     $("grpLine").hidden = $("grpStanza").hidden = !poem;
     $("grpSentence").hidden = poem;
@@ -1808,6 +1871,7 @@ const App = (() => {
   function step(name) {
     ed.step = name;
     for (const s of STEPS) $(s).hidden = s !== name;
+    $("edCropRotate").hidden = name !== "edCropStep";
     $("edHeading").textContent = name === "edCropStep" && crop ? `Recortar a página ${crop.k + 1}` : ed.mode === "edit" ? "Editar texto" : "Novo texto";
     $("edBody").scrollTop = 0;
   }
@@ -1818,6 +1882,7 @@ const App = (() => {
     releaseWake();
     catalogue.hidden = true; view.hidden = true; editor.hidden = false;
     edError(""); edError("", "edPasteError"); edError("", "edSaveError");
+    $("edChat").href = chatUrl();
     if (editId) {
       const t = Library.find(editId);
       ed = { mode: "edit", id: editId, step: "edReview", abort: null };
@@ -1906,7 +1971,8 @@ Regras:
 - Deixa de fora números de página, cabeçalhos, rodapés e chamadas de notas.
 - Se as páginas mostrarem parte de outro texto (por exemplo, o fim do texto anterior antes do título), deixa-a de fora.
 - Se for um poema: um verso por linha, mesmo que na página um verso longo continue na linha seguinte, e uma linha em branco entre estrofes.
-- Se for prosa: um parágrafo por linha e uma linha em branco entre parágrafos.
+- Se for prosa: um parágrafo por linha e uma linha em branco entre parágrafos. Um parágrafo novo vê-se por um recuo na primeira linha ou por um espaço a mais antes dela; sem isso, a linha continua o mesmo parágrafo.
+- Uma fotografia pode estar de lado ou ao contrário: lê-a na posição certa.@@OWN@@
 
 Responde com um único bloco de código, exatamente neste formato e sem mais nada dentro dele:
 
@@ -1929,14 +1995,19 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   // claude.ai/new?q= opens a new chat with the text written in the message box, not sent (tested by the
   // owner on Android, 2026-12-03; undocumented outside the desktop app). The instructions are also copied,
   // in case a client ignores q.
-  const CHAT_URL = "https://claude.ai/new?q=" + encodeURIComponent(CHAT_PROMPT);
+  // With the reader's own instructions, if they wrote any (Preferências → Instruções para o Claude).
+  const chatPrompt = () => {
+    const n = Importer.ownNotes();
+    return CHAT_PROMPT.replace("@@OWN@@", n ? "\n\nAs minhas instruções pessoais (seguem-nas; prevalecem sobre as regras acima):\n" + n : "");
+  };
+  const chatUrl = () => "https://claude.ai/new?q=" + encodeURIComponent(chatPrompt());
   function chatHelp(copied) {
     $("edChatHelp").hidden = false;
     $("edChatMsg").textContent = copied
       ? "No Claude, as instruções já estão escritas: junta as fotografias (botão +) e envia. Depois copia o bloco da resposta e cola-o aqui. Se as instruções não aparecerem no Claude, cola-as lá: também ficaram copiadas."
       : "No Claude, as instruções devem aparecer já escritas: junta as fotografias e envia. Se não aparecerem, copia-as daqui e cola-as lá. Depois copia o bloco da resposta e cola-o aqui.";
     const ta = $("edChatPrompt");
-    ta.value = CHAT_PROMPT;
+    ta.value = chatPrompt();
     ta.hidden = $("edChatPromptLabel").hidden = copied;
     if (!copied) { ta.focus({ preventScroll: true }); ta.select(); }
   }
@@ -1978,9 +2049,9 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   // "Tirar outra": the next photo replaces this page.
   function replacePage(k, file) {
     const pg = pages[k]; if (!pg) return;
-    URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
-    Object.assign(pg, { file, url: URL.createObjectURL(file), crop: null, view: null });
-    if (crop && crop.k === k && ed.step === "edCropStep") { crop.box = { ...FULL }; showCrop(); }
+    freePage(pg);
+    Object.assign(pg, { file, url: URL.createObjectURL(file), crop: null, view: null, rot: 0, turned: {} });
+    if (crop && crop.k === k && ed.step === "edCropStep") { crop.box = { ...FULL }; crop.rot = 0; showCrop(); }
   }
   function renderPages() {
     const ol = $("edPages");
@@ -1996,7 +2067,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
       const x = document.createElement("button"); x.className = "ed-remove"; x.setAttribute("aria-label", `Retirar a página ${k + 1}`);
       x.innerHTML = '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
       x.addEventListener("click", () => {
-        URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
+        freePage(pg);
         pages.splice(k, 1);
         edError("", "edPagesError");
         if (pages.length) renderPages();
@@ -2010,20 +2081,34 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     $("edReadPages").textContent = pages.length > 1 ? `Ler as ${pages.length} páginas` : "Ler a página";
   }
   // Phone photos are large: send each page upright, only its cropped part, at most 2200 px on its long side.
-  async function shrink(pg, max = 2200, q = 0.88) {
-    const file = pg.file, cr = pg.crop;
+  async function shrink(pg, max = 2200, q = 0.88) { return drawPage(pg.file, pg.crop, pg.rot || 0, max, q); }
+  // The photo turned by rot (0, 90, 180 or 270 degrees clockwise), then the crop (fractions of the turned
+  // photo), at most max px on its long side. An untouched small photo is sent as it is.
+  async function drawPage(file, cr, rot, max, q) {
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-      const sx = cr ? Math.round(cr.x * bmp.width) : 0, sy = cr ? Math.round(cr.y * bmp.height) : 0;
-      const sw = cr ? Math.max(1, Math.round(cr.w * bmp.width)) : bmp.width, sh = cr ? Math.max(1, Math.round(cr.h * bmp.height)) : bmp.height;
-      const k = Math.min(1, max / Math.max(sw, sh));
-      if (!cr && k === 1 && file.size < 1.5e6 && q >= 0.88) { if (bmp.close) bmp.close(); return file; }
+      const side = rot % 180 !== 0, Wr = side ? bmp.height : bmp.width, Hr = side ? bmp.width : bmp.height;
+      const b = cr || FULL;
+      const cx = b.x * Wr, cy = b.y * Hr, cw = Math.max(1, b.w * Wr), ch = Math.max(1, b.h * Hr);
+      const k = Math.min(1, max / Math.max(cw, ch));
+      if (!cr && !rot && k === 1 && file.size < 1.5e6 && q >= 0.88) { if (bmp.close) bmp.close(); return file; }
       const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
-      c.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      c.width = Math.max(1, Math.round(cw * k)); c.height = Math.max(1, Math.round(ch * k));
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.scale(k, k); g.translate(-cx, -cy);
+      if (rot === 90) { g.translate(Wr, 0); g.rotate(Math.PI / 2); }
+      else if (rot === 180) { g.translate(Wr, Hr); g.rotate(Math.PI); }
+      else if (rot === 270) { g.translate(0, Hr); g.rotate(-Math.PI / 2); }
+      g.drawImage(bmp, 0, 0);
       if (bmp.close) bmp.close();
-      return await new Promise(res => c.toBlob(b => res(b || file), "image/jpeg", q));
+      return await new Promise(res => c.toBlob(b2 => res(b2 || file), "image/jpeg", q));
     } catch (e) { return file; }
+  }
+  // Everything a page holds that must be let go of.
+  function freePage(pg) {
+    URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
+    for (const u of Object.values(pg.turned || {})) URL.revokeObjectURL(u);
   }
 
   /* ---- cropping a page: only the block of text to transcribe goes to Claude ----
@@ -2035,7 +2120,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   let crop = null, replacing = null; // crop: { k: page index, box }; replacing: the page "Tirar outra" replaces
   function openCrop(k, layered = true) {
     if (!pages[k]) return;
-    crop = { k, box: { ...(pages[k].crop || FULL) } };
+    crop = { k, box: { ...(pages[k].crop || FULL) }, rot: pages[k].rot || 0 };
     if (layered) pushLayer("edcrop");
     showCrop();
   }
@@ -2044,7 +2129,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     if (!crop) return;
     const pg = pages[crop.k];
     if (pg && pg.fresh) {
-      URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view);
+      freePage(pg);
       pages.splice(crop.k, 1);
       if (!pages.length) ed.src = "paste";
       crop = null;
@@ -2052,12 +2137,27 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     }
     crop = null;
   }
-  function showCrop() {
-    const img = $("edCropImg"), url = pages[crop.k].url;
+  async function showCrop() {
+    const img = $("edCropImg"), pg = pages[crop.k], rot = crop.rot;
     step("edCropStep");
     img.onload = layoutCrop;
+    let url = pg.url;
+    if (rot) { // a turned copy to crop on (made once per page and angle)
+      pg.turned = pg.turned || {};
+      if (!pg.turned[rot]) pg.turned[rot] = URL.createObjectURL(await drawPage(pg.file, null, rot, 1600, 0.85));
+      if (!crop || crop.rot !== rot || pages[crop.k] !== pg) return; // turned again, or left, meanwhile
+      url = pg.turned[rot];
+    }
     if (img.dataset.src !== url) { img.dataset.src = url; img.src = url; }
     layoutCrop();
+  }
+  // A quarter turn clockwise: the photo and the crop on it turn together.
+  function rotateCrop() {
+    if (!crop) return;
+    const b = crop.box;
+    crop.box = { x: 1 - (b.y + b.h), y: b.x, w: b.h, h: b.w };
+    crop.rot = (crop.rot + 90) % 360;
+    showCrop();
   }
   // The photo as large as fits between the help text and the buttons, without scrolling.
   function layoutCrop() {
@@ -2085,8 +2185,9 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     const pg = pages[crop.k], full = isFull(crop.box);
     if (pg.view) { URL.revokeObjectURL(pg.view); pg.view = null; }
     pg.crop = full ? null : { ...crop.box };
+    pg.rot = crop.rot;
     pg.fresh = false;
-    if (pg.crop) pg.view = URL.createObjectURL(await shrink(pg, 1400, 0.85)); // the thumbnail and the review show what is sent
+    if (pg.crop || pg.rot) pg.view = URL.createObjectURL(await shrink(pg, 1400, 0.85)); // the thumbnail and the review show what is sent
     crop = null;
     if (layer() === "edcrop") history.back(); else showSource();
   }
@@ -2147,6 +2248,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     a.addEventListener("contextmenu", e => e.preventDefault());
     $("edCropReset").addEventListener("click", () => { if (crop) { crop.box = { ...FULL }; drawCrop(); } });
     $("edCropApply").addEventListener("click", applyCrop);
+    $("edCropRotate").addEventListener("click", rotateCrop);
     $("edCropRetake").addEventListener("click", () => { if (crop) { replacing = crop.k; $("edFile").click(); } });
     window.addEventListener("resize", () => { if (ed.step === "edCropStep") layoutCrop(); });
   }
@@ -2244,7 +2346,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     });
     $("edAddPage").addEventListener("click", () => { replacing = null; $("edFile").click(); });
     $("edReadPages").addEventListener("click", onReadPages);
-    $("edChat").href = CHAT_URL;
+    $("edChat").href = chatUrl();
+    $("edChat").addEventListener("pointerdown", () => { $("edChat").href = chatUrl(); }); // the reader's latest instructions
     $("edChat").addEventListener("click", () => {
       // The chat opens in another tab; here, wait in the paste box for its reply.
       ed.src = "paste";
@@ -2252,7 +2355,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
       if (layer() === "ed") pushLayer("ed2");
       step("edPasteStep");
       try {
-        const p = navigator.clipboard && navigator.clipboard.writeText(CHAT_PROMPT);
+        const p = navigator.clipboard && navigator.clipboard.writeText(chatPrompt());
         if (p) p.then(() => chatHelp(true), () => chatHelp(false)); else chatHelp(false);
       } catch (e) { chatHelp(false); }
     });
@@ -2273,7 +2376,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     $("edSave").addEventListener("click", onSave);
     $("edDiscard").addEventListener("click", () => {
       draft = null; $("edPasteArea").value = ""; edError("");
-      for (const pg of pages) { URL.revokeObjectURL(pg.url); if (pg.view) URL.revokeObjectURL(pg.view); }
+      for (const pg of pages) freePage(pg);
       pages = []; ed.src = "paste";
       const depth = { ed2: 1, ed3: 2 }[layer()] || 0; // back to the options page
       if (depth) history.go(-depth); else step("edChoose");
@@ -2291,6 +2394,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
      One history entry per layer: catalogue ("cat") → text ("c") → preferences ("sheet"),
      and catalogue → editor options ("ed") → paste or pages ("ed2") → review ("ed3");
      from the pages, cropping one page ("edcrop") is a layer of its own.
+     From the catalogue's preferences, the reader's instructions for Claude ("notes") sit above "sheet".
      Editing an own text: text → editor ("ed", the review). Back steps down one layer. The on-screen ‹, tapping
      outside the sheet, Escape and dragging the sheet down go through history too, so
      every way of going back behaves the same. */
@@ -2317,6 +2421,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   function onPopState() {
     const v = layer();
     if (afterPop) { const f = afterPop; afterPop = null; f(); return; }
+    if (!notesView.hidden && v !== "notes") hideNotes();
+    if (v === "notes") { if (notesView.hidden && !sheet.hidden) showNotes(); else if (sheet.hidden) history.back(); return; }
     if (!sheet.hidden && v !== "sheet") closeSheet();
     if (!editor.hidden) {
       if (!isEd(v)) { leaveEditor(); if (v === "cat" && !view.hidden) showCatalogue(); return; }
@@ -2346,6 +2452,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     bindEditor();
     bindCrop();
     bindReorder();
+    bindNotes();
 
     $("backBtn").addEventListener("click", goBack);
     $("addBtn").addEventListener("click", () => { pushLayer("ed"); showEditor(null, true); });
@@ -2397,6 +2504,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     bindGestures($("stage"), next, prev);
 
     document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !notesView.hidden) { if (layer() === "notes") history.back(); else hideNotes(); return; }
       if (e.key === "Escape" && !sheet.hidden) { requestCloseSheet(); return; }
       if (!sheet.hidden || view.hidden || memPanel.hidden) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
