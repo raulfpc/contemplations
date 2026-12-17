@@ -146,6 +146,24 @@ const AFFORDANCES = [
       const start = await ev(() => { const b = document.getElementById('prevBtn'); return b.disabled && +getComputedStyle(b).opacity < .5; });
       await STATES['memorize-mid'](); const i = await idx(); await tap('#prevBtn');
       return start && (await idx()) === i - 1; } },
+  { sel: '#prevTextBtn, #nextTextBtn', does: '《 》 open the previous / next text of the list (its order), disabled and faded at the ends', test: async () => {
+      await seedPoem();
+      const list = await ev(() => [...document.querySelectorAll('.cat-title')].map(t => t.textContent));
+      await tap('.cat-item');
+      const title = () => ev(() => document.getElementById('cTitle').textContent);
+      const faded = id => ev(id => { const b = document.getElementById(id); return b.disabled && +getComputedStyle(b).opacity < .5; }, id);
+      const atFirst = await faded('prevTextBtn');
+      await tap('#nextTextBtn'); const t1 = await title();
+      await tap('#nextTextBtn'); const t2 = await title();
+      const atLast = await faded('nextTextBtn');
+      await tap('#prevTextBtn'); const t3 = await title();
+      const ok = list.length === 3 && atFirst && t1 === list[1] && t2 === list[2] && atLast && t3 === list[1] && await visible('memorize');
+      // The list's own order (rearranged by the reader) is the order of the buttons.
+      await ev(ids => Store.set({ order: ids }), [TEXTS[1].id, TEXTS[0].id, POEM.id]);
+      // Now on TEXTS[0], second in the new order: 《 goes to TEXTS[1], and the start is reached.
+      await tap('#prevTextBtn'); const t4 = await title();
+      if (!ok) console.log('   skip', { list, atFirst, t1, t2, atLast, t3, t4 });
+      return ok && t3 === TEXTS[0].title && t4 === TEXTS[1].title && await faded('prevTextBtn'); } },
   { sel: '#restartBtn', does: 'first tap asks, second tap restarts; hidden when there is nothing to restart', test: async () => {
       await STATES['memorize-start']();
       const hiddenAtStart = await ev(() => +getComputedStyle(document.getElementById('restartBtn')).opacity === 0);
@@ -454,6 +472,27 @@ const CONVENTIONS = [
   { name: 'the instructions are offered only from the catalogue\'s preferences (not inside a text)', test: async () => {
       await STATES['sheet-from-contemplation'](); const inText = await visible('photoNotesBtn');
       await STATES['sheet-from-catalogue'](); return !inText && await visible('photoNotesBtn'); } },
+  { name: '《 》: a text resumes where it was left, a finished one starts again; Back then goes straight to the list', test: async () => {
+      await STATES['memorize-mid'](); const mid = await idx();
+      await ev(id => Store.setThrough(id, 1e6), TEXTS[1].id); // the next text was finished
+      await tap('#nextTextBtn'); const fresh2 = (await idx()) === -1;
+      await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300);
+      await tap('#prevTextBtn'); const resumed = (await idx()) === mid;
+      await tap('#nextTextBtn'); const kept = (await idx()) === 1;
+      const same = await back();
+      return fresh2 && resumed && kept && same && await visible('catalogue') && await ev(() => !history.state || history.state.ctp === 'cat'); } },
+  { name: '《 》 are not shown when the list has a single text', test: async () => {
+      await seedTexts([TEXTS[0]]); await tap('.cat-item');
+      return !(await visible('prevTextBtn')) && !(await visible('nextTextBtn')) && await visible('prevBtn') && await visible('nextBtn'); } },
+  { name: 'at 360 px wide, "Recomeçar?" fits between the step arrows', test: async () => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await STATES['memorize-mid'](); await tap('#restartBtn');
+      const r = await box('#restartBtn'), a = await box('#prevBtn'), b = await box('#nextBtn');
+      const icon = x => ({ l: x.x + x.width / 2 - 15, r: x.x + x.width / 2 + 15 });
+      const fits = r.x >= icon(a).r && r.x + r.width <= icon(b).l;
+      await page.setViewportSize({ width: 390, height: 760 });
+      if (!fits) console.log('   restart', r, a, b);
+      return fits; } },
   { name: 'Escape closes the sheet', test: async () => {
       await STATES['sheet-from-contemplation'](); await page.keyboard.press('Escape'); await page.waitForTimeout(450);
       return !(await sheetOpen()); } },

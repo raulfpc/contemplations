@@ -258,3 +258,13 @@ The owner wanted to share the link without visitors getting his library.
   over the default rules: the reader's choice) and to the chat prompt for readers without photo reading. Offered
   only from the catalogue's preferences (a global setting; the sheet inside a text is already full). Its own
   layer `notes` above `sheet`: Back, ‹ and Escape return to the sheet. Saved as typed, no Save button.
+
+## 《 》: the previous and next text (2026-12-17)
+
+The owner memorizes several contemplations back to back and had to go back to the list for each. At the ends of
+the memorizing bar, outside the step arrows, 《 and 》 open the previous / next text in the list's order (the
+reader's arrangement), like a CD player's skip buttons. Quieter than the step arrows (`--faint`), disabled and
+faded at the ends of the list, absent when there is only one text. A text resumes where it was left; one already
+finished starts again, like a new track. Skipping replaces the text on the same layer (`c`): Back still goes to
+the list in one step instead of walking back through every text visited. On wide screens they sit in the bottom
+corners. At 360 px "Recomeçar?" still fits between the step arrows (tested).
