@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
-const { OUT, launch, openPage, makePng } = require('./lib');
+const { OUT, launch, openPage, makePng, TEXTS, POEM } = require('./lib');
 
 const SIZES = (process.env.SIZES || '360x640,390x760,430x860,844x390,1280x800').split(',');
 const STEPS = (process.env.STEPS || '0,2,7').split(',').map(Number);
@@ -29,6 +29,17 @@ const dir = path.join(OUT, 'shots');
       await page.click('#photoNotesBtn'); await page.waitForTimeout(200);
       await page.fill('#notesArea', 'Quando o título estiver todo em maiúsculas, escreve-o só com as iniciais em maiúscula.');
       await shot(`${scheme}-${s}-notes`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(350); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      // Importar (a file with a new text, a changed one and one already there), its comparison, and Partilhar.
+      const changed = { ...TEXTS[0], paragraphs: ['Palavra nova ' + TEXTS[0].paragraphs[0].replace('lamparina', 'candeia'), ...TEXTS[0].paragraphs.slice(1)] };
+      const arch = { format: 'contemplacoes', version: 1, texts: [POEM, changed, TEXTS[1]], settings: { theme: 'auto' } };
+      await page.click('.cat-head [data-open-settings]'); await page.waitForTimeout(350); await page.click('#importBtn'); await page.waitForTimeout(200);
+      await page.setInputFiles('#impFile', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arch)) }); await page.waitForTimeout(400);
+      await shot(`${scheme}-${s}-import`);
+      await page.click('.imp-see'); await page.waitForTimeout(300); await shot(`${scheme}-${s}-diff`);
+      for (let k = 0; k < 4; k++) { await page.keyboard.press("Escape"); await page.waitForTimeout(350); }
+      await page.click('.cat-head [data-open-settings]'); await page.waitForTimeout(350); await page.click('#shareBtn'); await page.waitForTimeout(300);
+      await shot(`${scheme}-${s}-share`);
       await page.keyboard.press('Escape'); await page.waitForTimeout(350); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.click('.cat-item'); await page.waitForTimeout(200);
       let done = 0;

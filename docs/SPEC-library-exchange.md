@@ -1,4 +1,4 @@
-# Exportar, Importar, Partilhar: spec (agreed with the owner, 2026-12-19)
+# Exportar, Importar, Partilhar: spec (agreed with the owner, 2026-12-19; built the same day)
 
 Why: Viewers' texts live only in their browser, so clearing browser data loses them, and nobody can hand texts
 to someone else. The owner's library is synced in the artifact's store, but he wants the same actions.
@@ -70,7 +70,14 @@ artifact. Possible routes, to be settled by the phone test below:
   chat reply is pasted today.
 - Copying the message (clipboard writes work after a tap) plus downloading the file, then attaching it by hand.
 
-## To verify on the owner's phone before building ("Teste de partilha", https://claude.ai/artifact/VJmwoBwGinpdcBg3Fa4SBY)
+## Settled by the phone test (2026-12-19)
+
+No share sheet (`navigator.share` does not exist). The owner's link goes out by "Copiar ligação" or "Enviar pelo
+WhatsApp" (`wa.me`, tested). A Viewer's Partilhar saves a file with the chosen texts (`downloads`, tested), which they
+attach where they like. Texts are never sent inside a message (owner's decision). In the comparison, only a few words
+around each difference are shown, so one changed word in a long paragraph is found at once.
+
+## Was to verify on the owner's phone before building ("Teste de partilha", https://claude.ai/artifact/VJmwoBwGinpdcBg3Fa4SBY)
 
 1. Confirm `navigator.share` is ignored (text only, `.json` and `.txt` files). Does the `intent:` link open
    the share sheet? Does `wa.me` open WhatsApp with a short message, and with a ~4000-character one?

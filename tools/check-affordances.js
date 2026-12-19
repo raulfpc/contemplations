@@ -69,7 +69,7 @@ const back = async () => {
 async function fresh(url = PREVIEW, texts = '', flags = {}) {
   await ev(([t, f]) => {
     sessionStorage.setItem('__fresh', t);
-    for (const k of ['nosample', 'noclip']) { if (f[k]) sessionStorage.setItem('__' + k, '1'); else sessionStorage.removeItem('__' + k); }
+    for (const k of ['nosample', 'noclip', 'viewer']) { if (f[k]) sessionStorage.setItem('__' + k, '1'); else sessionStorage.removeItem('__' + k); }
   }, [texts, flags]);
   await page.goto('about:blank');
   await page.goto(url);
@@ -91,6 +91,14 @@ const STATES = {
   'editor-pages': async () => { await fresh(); await tap('#addBtn'); await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
   'editor-crop': async () => { await STATES['editor-pages'](); await tap('#edPages li:nth-child(1) .ed-page-open'); await page.waitForTimeout(200); },
   notes: async () => { await fresh(); await tap('.cat-head [data-open-settings]'); await tap('#photoNotesBtn'); },
+  'import-choose': async () => { await fresh(); await catSheet(); await tap('#importBtn'); },
+  'import-preview': async () => { await STATES['import-choose'](); await page.setInputFiles('#impFile', ARCH); await page.waitForTimeout(400); },
+  'import-diff': async () => { await STATES['import-preview'](); await tap('.imp-see'); },
+  'import-long': async () => { await STATES['import-choose'](); await page.setInputFiles('#impFile', ARCH_LONG); await page.waitForTimeout(400); },
+  'share-owner': async () => { await fresh(); await catSheet(); await tap('#shareBtn'); await page.waitForTimeout(200); },
+  'share-owner-link': async () => { await STATES['share-owner'](); await tap('#shareMake'); await page.waitForTimeout(300); },
+  'share-viewer': async () => { await fresh(PREVIEW, '', { viewer: true }); await catSheet(); await tap('#shareBtn'); await page.waitForTimeout(200); },
+  'share-text': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await tap('#settingsBtn'); await tap('#shareTextBtn'); await page.waitForTimeout(200); },
   'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
   'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
   'editor-review': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1600); },
@@ -98,6 +106,17 @@ const STATES = {
   'sheet-own-poem': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await tap('#settingsBtn'); },
 };
 const seedTexts = texts => fresh(PREVIEW, JSON.stringify(texts));
+// An exported library: the test poem (new), the first contemplation changed (two words added), the second as it is,
+// with settings (theme, reveal mode, a position, instructions) and an order.
+const CHANGED = { ...TEXTS[0], paragraphs: ['Palavra nova ' + TEXTS[0].paragraphs[0], ...TEXTS[0].paragraphs.slice(1)] };
+const ARCHIVE = { format: 'contemplacoes', version: 1, texts: [POEM, CHANGED, TEXTS[1]], order: [POEM.id, TEXTS[1].id, TEXTS[0].id],
+  settings: { theme: 'dark', grouping: 'word', photoNotes: 'Instruções do ficheiro', through: { [TEXTS[1].id]: 7 } } };
+const ARCH = { name: 'contemplacoes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ARCHIVE)) };
+const ARCH_LONG = { name: 'muitos.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'contemplacoes', version: 1, texts: LONG })) };
+const catSheet = () => tap('.cat-head [data-open-settings]');
+const listTitles = () => ev(() => [...document.querySelectorAll('.cat-title')].map(t => t.textContent));
+const downloads = () => ev(() => window.__downloads || []);
+const store = () => ev(() => Store.get());
 // Tap "Transcrever fotografias no Claude"; returns the new tab's url (claude.ai is stubbed, never reached).
 async function clickChat() {
   const popup = page.waitForEvent('popup', { timeout: 3000 });
@@ -331,6 +350,108 @@ const AFFORDANCES = [
   { sel: '#notesBack', does: 'returns to the preferences, still open', test: async () => {
       await STATES.notes(); await tap('#notesBack');
       return !(await visible('notesView')) && await sheetOpen() && await visible('catalogue'); } },
+  { sel: '#exportBtn', does: 'saves one file with everything that is the reader\'s: texts, order, positions, settings, instructions', test: async () => {
+      await STATES['sheet-from-catalogue']();
+      await ev(id => { Store.set({ photoNotes: 'Nota minha', grouping: 'sentence' }); Store.setThrough(id, 3); }, TEXTS[1].id);
+      await tap('#exportBtn'); await page.waitForTimeout(300);
+      const d = await downloads(); const f = d.length === 1 && JSON.parse(d[0].text);
+      return /^contemplacoes-\d{4}-\d\d-\d\d\.json$/.test(d[0].filename) && f.format === 'contemplacoes' && f.texts.length === 2 && f.order.length === 2
+        && f.settings.photoNotes === 'Nota minha' && f.settings.grouping === 'sentence' && f.settings.through[TEXTS[1].id] === 3
+        && /exportada/.test(await ev(() => document.getElementById('libNote').textContent)); } },
+  { sel: '#importBtn', does: 'opens Importar above the preferences', test: async () => {
+      await STATES['sheet-from-catalogue'](); await tap('#importBtn');
+      return await visible('impChoose') && await sheetOpen(); } },
+  { sel: '#impPick', does: 'opens the file picker; the chosen file shows what it brings: new, different, already yours', test: async () => {
+      await STATES['import-choose']();
+      const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
+      await tap('#impPick'); const fc = await chooser; await fc.setFiles(ARCH); await page.waitForTimeout(400);
+      const text = await ev(() => document.getElementById('impList').textContent);
+      const at = s => text.indexOf(s);
+      return await visible('impPreview') && at('Novos') < at(POEM.title) && at(POEM.title) < at('Diferentes') && at('Diferentes') < at(TEXTS[0].title)
+        && at(TEXTS[0].title) < at('Já tens') && at('Já tens') < at(TEXTS[1].title); } },
+  { sel: '.pick input:not(#impSettings)', does: 'ticks a text in or out: of an import (a new text), or of a share', test: async () => {
+      await STATES['import-preview'](); await tap('#impList .pick input'); await tap('#impApply');
+      const notAdded = !(await listTitles()).includes(POEM.title);
+      await STATES['share-viewer'](); await tap('#shareList .pick input'); await tap('#shareFile'); await page.waitForTimeout(300);
+      const d = await downloads(); const f = d.length && JSON.parse(d[0].text);
+      return notAdded && f.texts.length === 1 && f.texts[0].id === TEXTS[1].id; } },
+  { sel: '.imp-choice button', does: 'per text that differs: keep mine (chosen at first) or use the one received', test: async () => {
+      await STATES['import-preview']();
+      const first = await ev(() => document.querySelector('.imp-choice button.on').dataset.value);
+      await tap('.imp-choice [data-value="theirs"]'); await tap('#impApply');
+      const taken = await ev(id => Library.find(id).paragraphs[0].startsWith('Palavra nova'), TEXTS[0].id);
+      await STATES['import-preview'](); await tap('#impApply');
+      const kept = await ev(([id, p]) => Library.find(id).paragraphs[0] === p, [TEXTS[0].id, TEXTS[0].paragraphs[0]]);
+      return first === 'mine' && taken && kept; } },
+  { sel: '.imp-see', does: 'shows the two versions with the different words marked', test: async () => {
+      await STATES['import-preview'](); await tap('.imp-see');
+      const ins = await ev(() => [...document.querySelectorAll('#diffBody ins')].map(e => e.textContent));
+      const del = await ev(() => document.querySelectorAll('#diffBody del').length);
+      return await visible('impDiff') && JSON.stringify(ins) === '["Palavra","nova"]' && del === 0; } },
+  { sel: '#diffKeep, #diffTake', does: 'choose the version from the comparison, and return to the list with that choice', test: async () => {
+      await STATES['import-diff'](); await tap('#diffTake');
+      const a = await visible('impPreview') && (await ev(() => document.querySelector('.imp-choice button.on').dataset.value)) === 'theirs';
+      await tap('.imp-see'); const marked = await ev(() => document.getElementById('diffTake').classList.contains('on'));
+      await tap('#diffKeep');
+      return a && marked && (await ev(() => document.querySelector('.imp-choice button.on').dataset.value)) === 'mine'; } },
+  { sel: '#impSettings', does: 'ticked: the file\'s settings, positions, instructions and order are used; unticked: they are not', test: async () => {
+      await STATES['import-preview'](); const ticked = await ev(() => document.getElementById('impSettings').checked);
+      await tap('#impApply'); const s = await store();
+      const used = s.theme === 'dark' && s.grouping === 'word' && s.photoNotes === 'Instruções do ficheiro' && s.through[TEXTS[1].id] === 7
+        && (await listTitles())[0] === POEM.title;
+      await STATES['import-preview'](); await tap('#impSettings'); await tap('#impApply'); const s2 = await store(); const t2 = await listTitles();
+      return ticked && used && s2.theme === 'auto' && s2.photoNotes === '' && t2[t2.length - 1] === POEM.title; } },
+  { sel: '#impApply', does: 'adds the texts and returns to the catalogue, the screens and the sheet closed', test: async () => {
+      await STATES['import-preview'](); await tap('#impApply');
+      return await visible('catalogue') && !(await visible('xView')) && !(await sheetOpen()) && (await listTitles()).includes(POEM.title)
+        && await ev(() => !history.state || history.state.ctp === 'cat'); } },
+  { sel: '#emptyImport', does: 'on the first screen (as after clearing the browser), restores an export: texts, order, settings', test: async () => {
+      await STATES['first-visit'](); await tap('#emptyImport');
+      const choose = await visible('impChoose');
+      await page.setInputFiles('#impFile', ARCH); await page.waitForTimeout(400); await tap('#impApply');
+      const t = await listTitles(); const s = await store();
+      return choose && JSON.stringify(t) === JSON.stringify([POEM.title, TEXTS[1].title, TEXTS[0].title]) && s.theme === 'dark' && s.through[TEXTS[1].id] === 7
+        && (await ev(id => Library.find(id).paragraphs[0].startsWith('Palavra nova'), TEXTS[0].id)); } },
+  { sel: '#shareBtn', does: 'opens Partilhar with every text ticked (the owner can make a link)', test: async () => {
+      await STATES['share-owner']();
+      const boxes = await ev(() => [...document.querySelectorAll('#shareList input')].map(b => b.checked));
+      return await visible('shareStep') && boxes.length === 2 && boxes.every(Boolean) && await visible('shareMake') && !(await visible('shareFile')); } },
+  { sel: '#shareTextBtn', does: 'from a text\'s preferences, shares just that text', test: async () => {
+      await STATES['share-text']();
+      return await visible('shareStep') && (await ev(() => document.getElementById('shareList').innerText)).includes(POEM.title)
+        && (await ev(() => document.querySelectorAll('#shareList .x-item').length)) === 1 && (await ev(() => !document.querySelector('#shareList input'))); } },
+  { sel: '#shareMake', does: 'stores the chosen texts and makes a link to them', test: async () => {
+      await STATES['share-owner'](); await tap('#shareList .pick:nth-child(2) input'); await tap('#shareMake'); await page.waitForTimeout(300);
+      const link = await page.inputValue('#shareUrl'); const m = link.match(/^https:\/\/claude\.ai\/artifact\/PDXtrAH1Bn8z3TXtqrvWWG#p-([a-z0-9]{10})$/);
+      const doc = m && await ev(code => JSON.parse(localStorage.getItem('__mockdb'))['shares/' + code], m[1]);
+      return !!doc && doc.texts.length === 1 && doc.texts[0].id === TEXTS[0].id && await visible('shareResult'); } },
+  { sel: '#shareCopy', does: 'copies the link', test: async () => {
+      await STATES['share-owner-link'](); await tap('#shareCopy');
+      return (await ev(() => navigator.clipboard.readText())) === (await page.inputValue('#shareUrl')); } },
+  { sel: '#shareWa', does: 'opens WhatsApp with a message holding the link, to choose the contact', test: async () => {
+      await STATES['share-owner-link'](); const link = await page.inputValue('#shareUrl');
+      const popup = page.waitForEvent('popup', { timeout: 3000 }); await tap('#shareWa');
+      const tab = await popup; const url = tab.url(); await tab.close(); await page.waitForTimeout(200);
+      return url.startsWith('https://wa.me/') && new URL(url).searchParams.get('text').includes(link); } },
+  { sel: '#shareUrl', does: 'holds the link, readable and selectable', test: async () => {
+      await STATES['share-owner-link']();
+      return /#p-[a-z0-9]{10}$/.test(await page.inputValue('#shareUrl')) && await ev(() => document.getElementById('shareUrl').readOnly); } },
+  { sel: '#shareFile', does: 'a Viewer (who cannot make links) saves a file with only the chosen texts', test: async () => {
+      await STATES['share-viewer']();
+      const linkHidden = !(await visible('shareMake'));
+      await tap('#shareFile'); await page.waitForTimeout(300);
+      const d = await downloads(); const f = d.length && JSON.parse(d[0].text);
+      return linkHidden && /^contemplacoes-partilha-\d{4}-\d\d-\d\d\.json$/.test(d[0].filename) && f.texts.length === 2 && !('settings' in f) && !('order' in f); } },
+  { sel: '#xBack', does: 'steps back one screen (comparison → list → choose a file → preferences)', test: async () => {
+      await STATES['import-diff'](); await tap('#xBack'); const a = await visible('impPreview');
+      await tap('#xBack'); const b = await visible('impChoose');
+      await tap('#xBack');
+      return a && b && !(await visible('xView')) && await sheetOpen(); } },
+  { sel: '#xBody', scroll: true, does: 'scrolls a long list (here, a file with many texts) with a touch drag', test: async () => {
+      await STATES['import-long']();
+      const over = await ev(() => { const b = document.getElementById('xBody'); return b.scrollHeight > b.clientHeight + 2; });
+      const c = await center('#xBody'); await drag(c.x, c.y + 120, 0, -250);
+      return over && await ev(() => document.getElementById('xBody').scrollTop > 50); } },
   { sel: '#grpSentence', does: 'reveals prose sentence by sentence', test: async () => {
       await STATES['sheet-from-contemplation'](); await tap('#grpSentence'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350);
@@ -394,6 +515,7 @@ const AFFORDANCES = [
    the screens must come back in exactly the reverse order, and Back must never leave the page early. */
 const screen = () => ev(() => {
   const vis = id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; };
+  if (vis('xView')) return ['impChoose', 'impPreview', 'impDiff', 'shareStep'].find(vis) || 'x?';
   if (vis('notesView')) return 'notes';
   if (vis('sheet')) return 'sheet';
   if (vis('editor')) return ['edChoose', 'edPagesStep', 'edCropStep', 'edPasteStep', 'edWorking', 'edReview'].find(vis) || 'editor?';
@@ -432,6 +554,13 @@ const PATHS = [
   ['catalogue → text → preferences', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#settingsBtn')]],
   ['catalogue → own poem → preferences', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn')]],
   ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
+  ['catalogue → preferences → Importar → a file → its differences', () => STATES.catalogue(), [
+    () => catSheet(), () => tap('#importBtn'),
+    async () => { await page.setInputFiles('#impFile', ARCH); await page.waitForTimeout(400); }, () => tap('.imp-see')]],
+  ['catalogue → preferences → Partilhar', () => STATES.catalogue(), [() => catSheet(), () => tap('#shareBtn')]],
+  ['own text → preferences → Partilhar (this text)', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn'), () => tap('#shareTextBtn')]],
+  ['first visit → restore → a file', () => STATES['first-visit'](), [() => tap('#emptyImport'),
+    async () => { await page.setInputFiles('#impFile', ARCH); await page.waitForTimeout(400); }]],
   ['catalogue → preferences → instructions for Claude', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]'), () => tap('#photoNotesBtn')]],
   ['first visit → example poem → preferences', () => STATES['first-visit'](), [() => tap('#emptyExample'), () => tap('#settingsBtn')]],
   ['first visit → options → paste', () => STATES['first-visit'](), [() => tap('#emptyAdd'), () => tap('#edPaste')]],
@@ -493,6 +622,29 @@ const CONVENTIONS = [
       await page.setViewportSize({ width: 390, height: 760 });
       if (!fits) console.log('   restart', r, a, b);
       return fits; } },
+  { name: 'a link ending in #importar opens Importar; Back returns to the catalogue', test: async () => {
+      await fresh(PREVIEW + '#importar'); const a = await visible('impChoose');
+      const same = await back();
+      return a && same && await visible('catalogue') && !(await visible('xView')); } },
+  { name: 'a shared link (#p-…) opens its texts, ready to add; Back returns to the catalogue', test: async () => {
+      await fresh();
+      await ev(p => { const o = JSON.parse(localStorage.getItem('__mockdb') || '{}'); o['shares/abc123def4'] = { texts: [p], createdAt: 1 }; localStorage.setItem('__mockdb', JSON.stringify(o)); }, POEM);
+      await page.goto(PREVIEW + '#p-abc123def4'); await page.waitForTimeout(500);
+      const shown = await visible('impPreview') && (await ev(() => document.getElementById('impList').innerText)).includes(POEM.title) && !(await visible('impSettingsRow'));
+      const same = await back(); const backOk = same && await visible('catalogue');
+      await page.goto(PREVIEW + '#p-abc123def4'); await page.waitForTimeout(500); await tap('#impApply');
+      return shown && backOk && (await listTitles()).includes(POEM.title) && await ev(() => location.hash === ''); } },
+  { name: 'a shared link that no longer exists says so', test: async () => {
+      await fresh(); await page.goto(PREVIEW + '#p-zzzz9999zz'); await page.waitForTimeout(500);
+      return await visible('impChoose') && /já não é válida/.test(await ev(() => document.getElementById('impError').textContent)); } },
+  { name: 'Escape on the import screens goes back one screen at a time, then closes the sheet', test: async () => {
+      await STATES['import-preview'](); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      const a = await visible('impChoose'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      const b = !(await visible('xView')) && await sheetOpen(); await page.keyboard.press('Escape'); await page.waitForTimeout(450);
+      return a && b && !(await sheetOpen()); } },
+  { name: 'a file that is not an export is refused with a clear message', test: async () => {
+      await STATES['import-choose'](); await page.setInputFiles('#impFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await page.waitForTimeout(300);
+      return await visible('impChoose') && /não é uma exportação/.test(await ev(() => document.getElementById('impError').textContent)); } },
   { name: 'Escape closes the sheet', test: async () => {
       await STATES['sheet-from-contemplation'](); await page.keyboard.press('Escape'); await page.waitForTimeout(450);
       return !(await sheetOpen()); } },
@@ -649,11 +801,16 @@ function scanAffordances(selectors) {
   cdp = await ctx.newCDPSession(page);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   await ctx.route('https://claude.ai/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Claude</title>' }));
+  await ctx.route('https://wa.me/**', r => r.fulfill({ contentType: 'text/html', body: '<title>WhatsApp</title>' }));
   // Flags for the next load: no photo reading (like any viewer but the owner), a clipboard that refuses.
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('__nosample') && window.claude) {
       const use = window.claude.use;
       window.claude = { use: name => (name === 'sample' ? Promise.resolve(null) : use(name)) };
+    }
+    if (sessionStorage.getItem('__viewer') && window.claude) { // a Viewer: reads, never writes the store
+      const use = window.claude.use;
+      window.claude = { use: async name => { const r = await use(name); return name === 'user' && r ? { ...r, isOwner: async () => false, canEdit: async () => false, can: async () => false } : r; } };
     }
     if (sessionStorage.getItem('__noclip'))
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')), readText: () => Promise.resolve('') } });

@@ -317,6 +317,36 @@ svg { display: block; }
 .opt-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .opt-actions .btn { flex: 1; }
 
+/* ---------- Import, compare, share ---------- */
+.opt-note:empty, .ed-note:empty { display: none; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; text-align: center; }
+.x-list { display: grid; }
+.x-box { display: grid; gap: 12px; }
+.x-section { margin: 14px 0 2px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.x-list > .x-section:first-child { margin-top: 0; }
+.pick { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.pick.settings { border-top: 0; padding-top: 4px; }
+.pick input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); }
+.pick > span, .x-item > span { display: grid; gap: 2px; min-width: 0; }
+.pick-title { font-size: 17px; font-weight: 600; line-height: 1.35; }
+.pick-sub { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.x-item { display: grid; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.x-item.same .pick-title { color: var(--muted); font-weight: 500; }
+.x-item .seg { justify-self: start; }
+.x-item .seg button { padding: 0 14px; font-size: 15px; min-height: 40px; }
+.x-item .imp-see { justify-self: start; padding: 0 2px; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.diff { display: grid; gap: 14px; }
+.diff-pair { display: grid; gap: 8px; }
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) { .diff-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } }
+.diff-side { background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.diff-who { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.diff-text { margin: 0; font-size: 17px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.diff-text.none { color: var(--muted); font-style: italic; }
+.diff del { background: rgba(200, 70, 60, .22); color: inherit; text-decoration: line-through; border-radius: 3px; }
+.diff ins { background: rgba(60, 150, 80, .26); color: inherit; text-decoration: none; border-radius: 3px; }
+.diff-gap { margin: 0; text-align: center; color: var(--faint); }
+#diffKeep.on, #diffTake.on { background: var(--ink); color: var(--bg); }
+
 /* ---------- Editor ---------- */
 .notes-view {
   position: fixed; inset: 0; z-index: 30; background: var(--bg);
@@ -488,6 +518,7 @@ a.ed-option { color: inherit; text-decoration: none; }
       <div class="empty-actions">
         <button class="btn primary" id="emptyAdd">Adicionar o primeiro texto</button>
         <button class="btn" id="emptyExample">Experimentar com um exemplo</button>
+        <button class="btn quiet" id="emptyImport">Restaurar uma cópia ou importar textos</button>
         <p class="empty-note" id="emptyNote" hidden>Os teus textos ficam guardados neste dispositivo.</p>
       </div>
     </div>
@@ -644,8 +675,18 @@ a.ed-option { color: inherit; text-decoration: none; }
         <p class="opt-label">Este texto</p>
         <div class="opt-actions">
           <button class="btn" id="editText">Editar</button>
+          <button class="btn" id="shareTextBtn">Partilhar</button>
           <button class="btn danger" id="deleteText">Apagar</button>
         </div>
+      </div>
+      <div class="opt" id="optLibrary" hidden>
+        <p class="opt-label">Biblioteca</p>
+        <div class="opt-actions">
+          <button class="btn" id="exportBtn">Exportar</button>
+          <button class="btn" id="importBtn">Importar</button>
+          <button class="btn" id="shareBtn">Partilhar</button>
+        </div>
+        <p class="opt-note" id="libNote" role="status"></p>
       </div>
       <div class="opt" id="optPhotos" hidden>
         <p class="opt-label">Fotografias</p>
@@ -678,6 +719,60 @@ a.ed-option { color: inherit; text-decoration: none; }
         <label class="ed-label" for="notesArea">As tuas instruções</label>
         <textarea id="notesArea" rows="8" lang="pt" placeholder="Por exemplo: quando o título estiver todo em maiúsculas, escreve-o só com as iniciais em maiúscula (Meditação em Renúncia)."></textarea>
         <p class="ed-help">Ficam guardadas automaticamente, só para ti.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Import, compare and share: screens above the catalogue or the preferences sheet -->
+  <section class="editor notes-view" id="xView" hidden>
+    <div class="ed-bar">
+      <button class="icon-btn" id="xBack" aria-label="Voltar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <p class="top-label" id="xHeading">Importar</p>
+    </div>
+    <div class="ed-body" id="xBody">
+      <div class="ed-step" id="impChoose" hidden>
+        <p class="ed-lead">Escolhe um ficheiro exportado ou partilhado das Contemplações.</p>
+        <p class="ed-help">Antes de juntar alguma coisa, vês o que traz. Nada do que já tens é apagado.</p>
+        <p class="ed-error" id="impError" role="alert"></p>
+        <button class="btn primary" id="impPick">Escolher ficheiro</button>
+        <input type="file" id="impFile" hidden>
+      </div>
+      <div class="ed-step" id="impPreview" hidden>
+        <div id="impList" class="x-list"></div>
+        <label class="pick settings" id="impSettingsRow" hidden><input type="checkbox" id="impSettings" checked><span><span class="pick-title">Usar também as preferências, posições e instruções deste ficheiro</span><span class="pick-sub">Aparência, forma de revelar, onde ficaste em cada texto e as instruções para o Claude.</span></span></label>
+        <p class="ed-note" id="impNone" hidden>Já tens todos estes textos.</p>
+        <button class="btn primary" id="impApply">Juntar à biblioteca</button>
+      </div>
+      <div class="ed-step" id="impDiff" hidden>
+        <p class="ed-lead" id="diffLead"></p>
+        <div id="diffBody" class="diff"></div>
+        <div class="opt-actions">
+          <button class="btn" id="diffKeep">Manter o meu</button>
+          <button class="btn" id="diffTake">Usar o recebido</button>
+        </div>
+      </div>
+      <div class="ed-step" id="shareStep" hidden>
+        <p class="ed-lead" id="shareLead"></p>
+        <div id="shareList" class="x-list"></div>
+        <div class="x-box" id="shareLinkBox" hidden>
+          <button class="btn primary" id="shareMake">Criar ligação</button>
+          <div class="x-box" id="shareResult" hidden>
+            <label class="ed-label" for="shareUrl">Ligação</label>
+            <input id="shareUrl" type="text" readonly>
+            <div class="opt-actions">
+              <button class="btn" id="shareCopy">Copiar ligação</button>
+              <a class="btn" id="shareWa" target="_blank" rel="noopener" href="https://wa.me/">Enviar pelo WhatsApp</a>
+            </div>
+            <p class="ed-help">Quem abrir a ligação vê estes textos e escolhe se os junta aos seus.</p>
+          </div>
+        </div>
+        <div class="x-box" id="shareFileBox" hidden>
+          <button class="btn primary" id="shareFile">Guardar ficheiro para partilhar</button>
+          <p class="ed-help">Depois envia o ficheiro a quem quiseres. Essa pessoa abre as Contemplações, toca em Importar e escolhe-o.</p>
+        </div>
+        <p class="ed-note" id="shareNote" role="status"></p>
       </div>
     </div>
   </section>
@@ -1661,6 +1756,385 @@ const App = (() => {
     $("notesArea").addEventListener("input", () => Store.set({ photoNotes: $("notesArea").value }));
   }
 
+  /* ---- Exportar, Importar, Partilhar (docs/SPEC-library-exchange.md) ----
+     One file format for everything: {format, version, texts[, order, settings]}. Exportar writes all that is the
+     reader's (texts, order, positions, settings, instructions); Partilhar writes only the chosen texts, as a file,
+     or, for the owner (who can write the store), as a link: a snapshot in shares/<code>, opened by #p-<code>.
+     Importar never deletes: new texts are added at the end, identical ones skipped, and for each text that
+     differs the reader chooses (keeping theirs by default), with the differences shown word by word.
+     The screens (layers "imp", "imp2", "impd", "share") sit above the catalogue or the preferences sheet. */
+  const APP_URL = "https://claude.ai/artifact/PDXtrAH1Bn8z3TXtqrvWWG"; // the published app (links come back to it)
+  const xView = $("xView");
+  const X_STEPS = { imp: "impChoose", imp2: "impPreview", impd: "impDiff", share: "shareStep" };
+  const X_TITLES = { imp: "Importar", imp2: "Importar", impd: "Diferenças", share: "Partilhar" };
+  let imp = null, diffK = -1, shr = null, linkP = null;
+  const pad = n => String(n).padStart(2, "0");
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const slug = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "texto";
+  const textData = t => ({ id: t.id, title: t.title, author: t.author || "", kind: kindOf(t), paragraphs: [...t.paragraphs], createdAt: t.createdAt || 0, updatedAt: t.updatedAt || 0 });
+  const kindWord = k => (k === "poem" ? "Poema" : "Prosa");
+
+  // A history entry for a screen of this flow, counting how deep the flow is (to leave it in one go).
+  function pushX(v) { try { history.pushState({ ctp: v, xd: ((history.state && history.state.xd) || 0) + 1 }, ""); } catch (e) {} }
+  function showX(v) {
+    xView.hidden = false;
+    for (const [k, id] of Object.entries(X_STEPS)) $(id).hidden = k !== v;
+    $("xHeading").textContent = X_TITLES[v];
+    $("xBody").scrollTop = 0;
+    if (v === "imp2") renderImport();
+    else if (v === "impd") renderDiff();
+    else if (v === "share") renderShare();
+  }
+  function hideX() { xView.hidden = true; }
+  const xReady = v => v === "imp" || (v === "imp2" && !!imp) || (v === "impd" && !!imp && diffK >= 0) || (v === "share" && !!shr);
+  // Leave the flow to the catalogue: back through its screens (and the sheet beneath, if any) in one step.
+  function closeToCatalogue() {
+    const n = ((history.state && history.state.xd) || 0) + (!sheet.hidden ? 1 : 0);
+    const land = () => { hideX(); if (!sheet.hidden) closeSheet(); showCatalogue(); setLayer("cat"); };
+    if (n > 0) { afterPop = land; history.go(-n); } else land();
+  }
+
+  /* -- saving a file -- */
+  async function saveFile(name, obj) {
+    const data = new Blob([JSON.stringify(obj)], { type: "application/json" });
+    const d = window.claude && typeof window.claude.use === "function" ? await window.claude.use("downloads").catch(() => null) : null;
+    if (d) { await d.save({ filename: name, data }); return; }
+    // Outside claude.ai (a plain browser): an ordinary download.
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(data); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  const SAVE_FAIL = {
+    declined: "",
+    host_unavailable: "Esta aplicação não consegue guardar ficheiros. Abre as Contemplações no navegador.",
+    rate_limited: "Espera um pouco e tenta outra vez.",
+  };
+  const saveFailText = e => (e && e.code in SAVE_FAIL ? SAVE_FAIL[e.code] : "Não foi possível guardar o ficheiro" + (e && e.code ? ` (${e.code}).` : "."));
+  function exportAll() {
+    const s = Store.get();
+    const settings = { grouping: s.grouping, poemGrouping: s.poemGrouping, theme: s.theme, mode: s.mode, photoNotes: s.photoNotes || "", through: { ...s.through } };
+    return { format: "contemplacoes", version: 1, exportedAt: new Date().toISOString(),
+      texts: orderedMine().map(textData), order: orderedMine().map(t => t.id), settings };
+  }
+  async function onExport() {
+    $("libNote").textContent = "";
+    try { await saveFile(`contemplacoes-${today()}.json`, exportAll()); $("libNote").textContent = "Biblioteca exportada."; }
+    catch (e) { $("libNote").textContent = saveFailText(e); }
+  }
+
+  /* -- reading a file (or a shared snapshot) -- */
+  function cleanText(t) {
+    if (!t || typeof t.id !== "string" || !t.id || typeof t.title !== "string" || !Array.isArray(t.paragraphs)) return null;
+    const paragraphs = t.paragraphs.filter(x => typeof x === "string" && x.trim());
+    if (!paragraphs.length) return null;
+    return { id: t.id.slice(0, 80), title: t.title.slice(0, 300), author: typeof t.author === "string" ? t.author : "",
+      kind: t.kind === "poem" ? "poem" : "prose", paragraphs, createdAt: +t.createdAt || Date.now(), updatedAt: +t.updatedAt || 0 };
+  }
+  function cleanSettings(x) {
+    if (!x || typeof x !== "object") return null;
+    const out = {}, ok = { grouping: ["smart", "word", "sentence"], poemGrouping: ["smart", "word", "line", "stanza"], theme: ["auto", "light", "dark"], mode: ["memorize", "read"] };
+    for (const [k, vals] of Object.entries(ok)) if (vals.includes(x[k])) out[k] = x[k];
+    if (typeof x.photoNotes === "string") out.photoNotes = x.photoNotes;
+    if (x.through && typeof x.through === "object") {
+      out.through = {};
+      for (const [k, v] of Object.entries(x.through)) if (Number.isInteger(v)) out.through[k] = v;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function parseArchive(d) {
+    if (typeof d === "string") { try { d = JSON.parse(d); } catch (e) { return null; } }
+    if (!d || d.format !== "contemplacoes" || !Array.isArray(d.texts)) return null;
+    const seen = new Set(), texts = [];
+    for (const t of d.texts.map(cleanText)) if (t && !seen.has(t.id)) { seen.add(t.id); texts.push(t); }
+    return { texts, settings: cleanSettings(d.settings), order: Array.isArray(d.order) ? d.order.filter(x => typeof x === "string") : [] };
+  }
+  const sameText = (a, b) => a.title === b.title && (a.author || "") === (b.author || "") && kindOf(a) === kindOf(b)
+    && a.paragraphs.join("\n\n") === b.paragraphs.join("\n\n");
+  function startImport(data) {
+    imp = { items: data.texts.map(t => {
+      const mine = Library.find(t.id);
+      const status = !mine ? "new" : sameText(mine, t) ? "same" : "diff";
+      return { t, mine, status, take: status === "new" };
+    }), settings: data.settings, order: data.order, useSettings: !!data.settings };
+    diffK = -1;
+  }
+  async function onPickFile(e) {
+    const f = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    $("impError").textContent = "";
+    let data = null;
+    try { data = parseArchive(await f.text()); } catch (err) {}
+    if (!data) { $("impError").textContent = "Este ficheiro não é uma exportação das Contemplações."; return; }
+    startImport(data);
+    pushX("imp2"); showX("imp2");
+  }
+  function renderImport() {
+    const list = $("impList"); list.textContent = "";
+    const section = label => { const p = document.createElement("p"); p.className = "x-section"; p.textContent = label; list.append(p); };
+    const sub = it => [kindWord(it.t.kind), it.t.author].filter(Boolean).join(" · ");
+    const groups = { new: [], diff: [], same: [] };
+    imp.items.forEach((it, k) => groups[it.status].push([it, k]));
+    if (groups.new.length) {
+      section("Novos");
+      for (const [it] of groups.new) {
+        const row = document.createElement("label"); row.className = "pick";
+        const box = document.createElement("input"); box.type = "checkbox"; box.checked = it.take;
+        box.addEventListener("change", () => { it.take = box.checked; importReady(); });
+        const txt = document.createElement("span");
+        const t = document.createElement("span"); t.className = "pick-title"; t.textContent = it.t.title;
+        const d = document.createElement("span"); d.className = "pick-sub"; d.textContent = sub(it);
+        txt.append(t, d); row.append(box, txt); list.append(row);
+      }
+    }
+    if (groups.diff.length) {
+      section("Diferentes do teu");
+      for (const [it, k] of groups.diff) {
+        const row = document.createElement("div"); row.className = "x-item";
+        const txt = document.createElement("span");
+        const t = document.createElement("span"); t.className = "pick-title"; t.textContent = it.t.title;
+        const d = document.createElement("span"); d.className = "pick-sub"; d.textContent = sub(it);
+        txt.append(t, d);
+        const seg = document.createElement("div"); seg.className = "seg imp-choice"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Que versão guardar");
+        seg.innerHTML = '<span class="seg-thumb"></span><button data-value="mine">Manter o meu</button><button data-value="theirs">Usar o recebido</button>';
+        seg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; it.take = b.dataset.value === "theirs"; setSeg(seg, b.dataset.value); importReady(); });
+        const see = document.createElement("button"); see.className = "btn quiet imp-see"; see.textContent = "Ver diferenças";
+        see.addEventListener("click", () => { diffK = k; pushX("impd"); showX("impd"); });
+        row.append(txt, seg, see); list.append(row);
+        setSeg(seg, it.take ? "theirs" : "mine", false);
+      }
+    }
+    if (groups.same.length) {
+      section("Já tens");
+      for (const [it] of groups.same) {
+        const row = document.createElement("div"); row.className = "x-item same";
+        const t = document.createElement("span"); t.className = "pick-title"; t.textContent = it.t.title;
+        row.append(t); list.append(row);
+      }
+    }
+    $("impSettingsRow").hidden = !imp.settings;
+    $("impSettings").checked = imp.useSettings;
+    importReady();
+  }
+  function importReady() {
+    const work = imp.items.some(it => it.take) || (!!imp.settings && imp.useSettings);
+    $("impApply").disabled = !work;
+    $("impNone").hidden = !(!imp.settings && imp.items.every(it => it.status === "same"));
+  }
+  function applyImport() {
+    if (!imp) return;
+    const newIds = [];
+    for (const it of imp.items) {
+      if (!it.take) continue;
+      if (it.status === "new") { Library.save({ ...it.t }); newIds.push(it.t.id); }
+      else if (it.status === "diff") Library.save({ ...it.t, createdAt: it.mine.createdAt || it.t.createdAt });
+    }
+    const all = orderedMine().map(t => t.id);
+    if (imp.settings && imp.useSettings) {
+      const s = imp.settings, patch = {};
+      for (const k of ["grouping", "poemGrouping", "theme", "mode", "photoNotes"]) if (k in s) patch[k] = s[k];
+      if (s.through) patch.through = { ...Store.get().through, ...s.through };
+      const fileOrder = imp.order.filter(id => all.includes(id));
+      Store.set({ ...patch, order: [...fileOrder, ...all.filter(id => !fileOrder.includes(id))] });
+      applyTheme();
+    } else saveOrder([...all.filter(id => !newIds.includes(id)), ...newIds]); // new texts at the end
+    imp = null;
+    buildCatalogue();
+    closeToCatalogue();
+  }
+
+  /* -- comparing two versions of a text, word by word -- */
+  function lcs(a, b, eq) {
+    const n = a.length, m = b.length, L = [];
+    for (let i = 0; i <= n; i++) L.push(new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = eq(a[i], b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const ops = []; let i = 0, j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && eq(a[i], b[j])) { ops.push([i++, j++]); }
+      else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) ops.push([-1, j++]);
+      else ops.push([i++, -1]);
+    }
+    return ops;
+  }
+  // One paragraph with the words the other version lacks marked (del in mine, ins in theirs). Only a few words
+  // around each difference are shown ("…" for the rest), so one changed word in a long paragraph is easy to find.
+  function markWords(text, kept, tag, around = 8) {
+    const frag = document.createDocumentFragment();
+    const words = [...text.matchAll(/(\S+)(\s*)/g)].map(m => [m[1], m[2]]);
+    const show = words.map(() => false);
+    words.forEach((_, i) => { if (!kept.has(i)) for (let j = Math.max(0, i - around); j <= Math.min(words.length - 1, i + around); j++) show[j] = true; });
+    words.forEach(([w, gap], i) => {
+      if (!show[i]) { if (i === 0 || show[i - 1]) frag.append(i === 0 ? "… " : "… "); return; }
+      if (kept.has(i)) frag.append(w); else { const e = document.createElement(tag); e.textContent = w; frag.append(e); }
+      if (i < words.length - 1 && show[i + 1]) frag.append(gap); else if (i < words.length - 1) frag.append(" ");
+    });
+    return frag;
+  }
+  function diffPair(mine, theirs, whoMine = "O teu", whoTheirs = "O recebido") {
+    const pair = document.createElement("div"); pair.className = "diff-pair";
+    const side = (who, text, kept, tag) => {
+      const box = document.createElement("div"); box.className = "diff-side";
+      const h = document.createElement("p"); h.className = "diff-who"; h.textContent = who;
+      const body = document.createElement("p"); body.className = "diff-text";
+      if (text === null) { body.classList.add("none"); body.textContent = "(não tem este parágrafo)"; }
+      else body.append(markWords(text, kept, tag));
+      box.append(h, body); return box;
+    };
+    const wa = mine === null ? [] : mine.match(/\S+/g) || [], wb = theirs === null ? [] : theirs.match(/\S+/g) || [];
+    const ops = lcs(wa, wb, (x, y) => x === y);
+    const ka = new Set(ops.filter(o => o[0] >= 0 && o[1] >= 0).map(o => o[0]));
+    const kb = new Set(ops.filter(o => o[0] >= 0 && o[1] >= 0).map(o => o[1]));
+    pair.append(side(whoMine, mine, ka, "del"), side(whoTheirs, theirs, kb, "ins"));
+    return pair;
+  }
+  function renderDiff() {
+    const it = imp.items[diffK], a = it.mine, b = it.t, box = $("diffBody");
+    $("diffLead").textContent = "«" + a.title + "»: só as partes diferentes.";
+    box.textContent = "";
+    if (a.title !== b.title) box.append(diffPair(a.title, b.title, "O teu título", "O título recebido"));
+    if ((a.author || "") !== (b.author || "")) box.append(diffPair(a.author || "", b.author || "", "O teu autor", "O autor recebido"));
+    if (kindOf(a) !== kindOf(b)) {
+      const p = document.createElement("p"); p.className = "ed-note";
+      p.textContent = `O teu está como ${kindWord(kindOf(a)).toLowerCase()}; o recebido como ${kindWord(kindOf(b)).toLowerCase()}.`;
+      box.append(p);
+    }
+    // Paragraphs: equal ones are skipped; a removed one next to an added one is the same paragraph, changed.
+    const ops = lcs(a.paragraphs, b.paragraphs, (x, y) => x === y);
+    let run = [], gap = false;
+    const flush = () => {
+      if (!run.length) return;
+      const del = run.filter(o => o[1] < 0).map(o => a.paragraphs[o[0]]), add = run.filter(o => o[0] < 0).map(o => b.paragraphs[o[1]]);
+      if (gap && box.childElementCount) { const g = document.createElement("p"); g.className = "diff-gap"; g.textContent = "…"; box.append(g); }
+      for (let k = 0; k < Math.max(del.length, add.length); k++) box.append(diffPair(k < del.length ? del[k] : null, k < add.length ? add[k] : null));
+      run = []; gap = false;
+    };
+    for (const o of ops) { if (o[0] >= 0 && o[1] >= 0) { flush(); gap = true; } else run.push(o); }
+    flush();
+    $("diffKeep").classList.toggle("on", !it.take);
+    $("diffTake").classList.toggle("on", it.take);
+  }
+  function chooseDiff(take) {
+    if (!imp || diffK < 0) return;
+    imp.items[diffK].take = take;
+    if (layer() === "impd") history.back(); else showX("imp2");
+  }
+
+  /* -- sharing -- */
+  // A link needs a snapshot in the store, which only the owner (or an editor) can write.
+  const canMakeLink = () => (linkP ||= (async () => {
+    try {
+      const c = await Cloud.get(); if (!c) return false;
+      const u = await window.claude.use("user"); if (!u) return false;
+      return (await u.isOwner().catch(() => false)) || (await u.canEdit().catch(() => false));
+    } catch (e) { return false; }
+  })());
+  function startShare(ids, single) {
+    shr = { ids: ids.filter(id => byId(id)), single, picked: new Set(ids), link: "" };
+    $("shareNote").textContent = "";
+    pushX("share"); showX("share");
+  }
+  const picked = () => shr.ids.filter(id => shr.picked.has(id)).map(id => textData(byId(id)));
+  async function renderShare() {
+    const list = $("shareList"); list.textContent = "";
+    $("shareLead").textContent = shr.single ? "Partilhar este texto:" : "Escolhe os textos a partilhar.";
+    for (const id of shr.ids) {
+      const t = byId(id);
+      const txt = document.createElement("span");
+      const a = document.createElement("span"); a.className = "pick-title"; a.textContent = t.title;
+      const b = document.createElement("span"); b.className = "pick-sub"; b.textContent = [kindWord(kindOf(t)), t.author].filter(Boolean).join(" · ");
+      txt.append(a, b);
+      if (shr.single) { const row = document.createElement("div"); row.className = "x-item"; row.append(txt); list.append(row); continue; }
+      const row = document.createElement("label"); row.className = "pick";
+      const box = document.createElement("input"); box.type = "checkbox"; box.checked = shr.picked.has(id);
+      box.addEventListener("change", () => { if (box.checked) shr.picked.add(id); else shr.picked.delete(id); shr.link = ""; shareReady(); });
+      row.append(box, txt); list.append(row);
+    }
+    const link = await canMakeLink();
+    if (!shr) return;
+    $("shareLinkBox").hidden = !link; $("shareFileBox").hidden = link;
+    shareReady();
+  }
+  function shareReady() {
+    const none = !shr.picked.size;
+    $("shareMake").disabled = $("shareFile").disabled = none;
+    $("shareMake").hidden = !!shr.link;
+    $("shareResult").hidden = !shr.link;
+    if (none) $("shareNote").textContent = "Escolhe pelo menos um texto.";
+    else if ($("shareNote").textContent === "Escolhe pelo menos um texto.") $("shareNote").textContent = "";
+  }
+  const shareMessage = link => "Para juntares estes textos às tuas Contemplações, abre esta ligação: " + link;
+  async function makeLink() {
+    const c = await Cloud.get(); if (!c || !shr || !shr.picked.size) return;
+    const bytes = crypto.getRandomValues(new Uint8Array(10)), abc = "abcdefghijklmnopqrstuvwxyz0123456789";
+    const code = [...bytes].map(x => abc[x % abc.length]).join("");
+    $("shareMake").disabled = true; $("shareNote").textContent = "";
+    try { await c.db.doc("shares/" + code).set({ texts: picked(), createdAt: Date.now() }); }
+    catch (e) { $("shareNote").textContent = "Não foi possível criar a ligação" + (e && e.code ? ` (${e.code}).` : "."); shareReady(); return; }
+    shr.link = APP_URL + "#p-" + code;
+    $("shareUrl").value = shr.link;
+    $("shareWa").href = "https://wa.me/?text=" + encodeURIComponent(shareMessage(shr.link));
+    shareReady();
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(shr.link); $("shareNote").textContent = "Ligação copiada."; }
+    catch (e) { const u = $("shareUrl"); u.focus(); u.select(); $("shareNote").textContent = "Copia a ligação acima."; }
+  }
+  async function shareFile() {
+    if (!shr || !shr.picked.size) return;
+    const texts = picked();
+    const name = texts.length === 1 ? `${slug(texts[0].title)}.json` : `contemplacoes-partilha-${today()}.json`;
+    $("shareNote").textContent = "";
+    try { await saveFile(name, { format: "contemplacoes", version: 1, exportedAt: new Date().toISOString(), texts }); $("shareNote").textContent = "Ficheiro guardado."; }
+    catch (e) { $("shareNote").textContent = saveFailText(e); }
+  }
+
+  /* -- arriving by link: #importar opens Importar, #p-<code> a shared snapshot -- */
+  function toCatalogueBase() {
+    if (!editor.hidden) leaveEditor();
+    if (!sheet.hidden) closeSheet();
+    if (!view.hidden) showCatalogue();
+    setLayer("cat");
+  }
+  async function handleHash() {
+    const h = location.hash;
+    const m = h.match(/^#p-([a-z0-9]{6,24})$/);
+    if (h !== "#importar" && !m) return;
+    try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {}
+    toCatalogueBase();
+    if (!m) { pushX("imp"); showX("imp"); return; }
+    let d = null;
+    try {
+      const db = window.claude && typeof window.claude.use === "function" ? await window.claude.use("db") : null;
+      const snap = db && await db.doc("shares/" + m[1]).get();
+      d = snap && snap.exists ? snap.data() : null;
+    } catch (e) {}
+    const data = d && parseArchive({ format: "contemplacoes", texts: d.texts });
+    if (!data || !data.texts.length) {
+      pushX("imp"); showX("imp");
+      $("impError").textContent = "Esta ligação já não é válida, ou não tens acesso a ela.";
+      return;
+    }
+    startImport(data);
+    pushX("imp2"); showX("imp2");
+  }
+  function bindExchange() {
+    $("exportBtn").addEventListener("click", onExport);
+    $("importBtn").addEventListener("click", () => { if (layer() !== "sheet") return; $("impError").textContent = ""; pushX("imp"); showX("imp"); });
+    $("emptyImport").addEventListener("click", () => { $("impError").textContent = ""; pushX("imp"); showX("imp"); });
+    $("shareBtn").addEventListener("click", () => { if (layer() === "sheet") startShare(orderedMine().map(t => t.id), false); });
+    $("shareTextBtn").addEventListener("click", () => { if (layer() === "sheet" && current && isOwn(current)) startShare([current.id], true); });
+    $("impPick").addEventListener("click", () => $("impFile").click());
+    $("impFile").addEventListener("change", onPickFile);
+    $("impSettings").addEventListener("change", () => { if (imp) { imp.useSettings = $("impSettings").checked; importReady(); } });
+    $("impApply").addEventListener("click", applyImport);
+    $("diffKeep").addEventListener("click", () => chooseDiff(false));
+    $("diffTake").addEventListener("click", () => chooseDiff(true));
+    $("shareMake").addEventListener("click", makeLink);
+    $("shareCopy").addEventListener("click", copyLink);
+    $("shareFile").addEventListener("click", shareFile);
+    $("xBack").addEventListener("click", () => { if (X_STEPS[layer()]) history.back(); else hideX(); });
+    addEventListener("hashchange", handleHash);
+  }
+
   /* ---- views ---- */
   function showCatalogue(save = true) {
     releaseWake();
@@ -1810,6 +2284,8 @@ const App = (() => {
     $("optReveal").hidden = !inText;
     $("optText").hidden = !(inText && isOwn(current));
     $("optPhotos").hidden = inText; // a setting for every text: offered from the catalogue
+    $("optLibrary").hidden = inText;
+    $("libNote").textContent = "";
     notesSummary();
     disarmDelete();
     $("grpLine").hidden = $("grpStanza").hidden = !poem;
@@ -2456,6 +2932,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   function onPopState() {
     const v = layer();
     if (afterPop) { const f = afterPop; afterPop = null; f(); return; }
+    if (X_STEPS[v]) { if (xReady(v)) showX(v); else history.back(); return; }
+    if (!xView.hidden) hideX();
     if (!notesView.hidden && v !== "notes") hideNotes();
     if (v === "notes") { if (notesView.hidden && !sheet.hidden) showNotes(); else if (sheet.hidden) history.back(); return; }
     if (!sheet.hidden && v !== "sheet") closeSheet();
@@ -2488,6 +2966,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     bindCrop();
     bindReorder();
     bindNotes();
+    bindExchange();
 
     $("backBtn").addEventListener("click", goBack);
     $("addBtn").addEventListener("click", () => { pushLayer("ed"); showEditor(null, true); });
@@ -2541,6 +3020,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     bindGestures($("stage"), next, prev);
 
     document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !xView.hidden) { if (X_STEPS[layer()]) history.back(); else hideX(); return; }
       if (e.key === "Escape" && !notesView.hidden) { if (layer() === "notes") history.back(); else hideNotes(); return; }
       if (e.key === "Escape" && !sheet.hidden) { requestCloseSheet(); return; }
       if (!sheet.hidden || view.hidden || memPanel.hidden) return;
@@ -2561,6 +3041,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
     else showCatalogue(false);
     syncLayers();
+    handleHash(); // arriving by #importar or a shared link
 
     Library.onChange(() => {
       buildCatalogue();

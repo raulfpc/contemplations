@@ -65,7 +65,7 @@ it back and compare, keep a copy in `sources/<id>/`, then commit and push. No ap
 | 3b. `Importer` | Photos (collected as pages first, each optionally cropped, then downscaled to ≤ 2200 px) → `sample.json` with images (`modelTier` "complex" where offered, else "default"; `effort: "high"`; the reader's own instructions from `Store.photoNotes` appended): verbatim transcription + structure + `doubts` (kept only if they are ≤ 4 words actually in the text) + `notes` (Portuguese remarks for the reader). Headings are never stanzas; parts of other texts on the pages are left out. Paste → Claude may only decide verse/stanza breaks; the answer is accepted only if it has **exactly the same non-space characters** (line-end hyphens may be rejoined), else the paste is kept as is (`local()`). Always followed by a human review step. |
 | 4. `Memorize` | Reveal engine, two layouts: `track` (words/groups on one horizontal line, faded trail to the left) and `line`/`stanza`/`sentence` blocks (largest font that fits, bottom `--reserve` strip kept free for the hint and ↺, wrapped verses hang-indented in stanzas, previous block faded above). Future units are never created. |
 | 5. `bindGestures` | Pointer-event swipe: fires once per gesture as soon as it is clearly horizontal (34px), or on a quick flick. |
-| 6. `App` | Catalogue (a first-visit guide when there are no texts; own texts in `Store.order`, reordered by long press and drag, mouse drag or Alt+↑/↓; sections only if built-in texts ever return), text view (《 》 at the ends of the bar skip to the previous/next text in list order, same layer; a finished text restarts), Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`; `cat` → `ed` (options) → `ed2` (paste or pages) → `ed3` (review); a page's crop is `edcrop` above `ed2` (no manual turning: Claude reports each photo's `turn` and the review shows it upright) (a single new photo from the options opens the cropper on `ed2` itself; Back there drops that photo); editing an own text: `c` → `ed` (its review); from the catalogue's sheet, the reader's instructions for Claude are `notes` above `sheet`. |
+| 6. `App` | Catalogue (a first-visit guide when there are no texts; own texts in `Store.order`, reordered by long press and drag, mouse drag or Alt+↑/↓; sections only if built-in texts ever return), text view (《 》 at the ends of the bar skip to the previous/next text in list order, same layer; a finished text restarts), Memorizar/Ler, preferences sheet (reveal mode per kind: prose `grouping` = Agrupada/Palavra/Frase, poems `poemGrouping` = Agrupada/Palavra/Verso/Estrofe; Editar/Apagar for own texts; theme; drag down to close), editor (`+`: choose → pages (add, remove) or paste → working → review → save; drafts and pages survive leaving), restart (two taps), wake lock, regrouping on resize/rotation, system Back via one history entry per layer: `cat` → `c` → `sheet`; `cat` → `ed` (options) → `ed2` (paste or pages) → `ed3` (review); a page's crop is `edcrop` above `ed2` (no manual turning: Claude reports each photo's `turn` and the review shows it upright) (a single new photo from the options opens the cropper on `ed2` itself; Back there drops that photo); editing an own text: `c` → `ed` (its review); from the catalogue's sheet, the reader's instructions for Claude are `notes` above `sheet`. **Exportar / Importar / Partilhar** (`docs/SPEC-library-exchange.md`): catalogue sheet → Biblioteca; a text's sheet → Partilhar; first-visit screen → "Restaurar uma cópia ou importar textos". Screens `imp` (choose a file) → `imp2` (preview: new / different / já tens, settings checkbox) → `impd` (word diff), and `share`; overlays above `cat` or `sheet`, each entry carries `xd` (depth) so "Juntar à biblioteca" leaves in one step. Links: `#importar` opens Importar; `#p-<code>` opens the owner's shared snapshot `shares/<code>`. |
 
 Position is saved as `through[id]` = index of the last revealed **atom**, not unit, so it survives grouping
 changes and rotation. Regrouping forces a unit boundary at `through`, so it never uncovers a hidden word.
@@ -80,9 +80,10 @@ Consequences:
   `app/index.html` (strip the skeleton). The page never republishes itself, so they should match; if not, ask.
 - Then publish with `file_path: app/index.html` and `url: <the URL above>`. **Omit `capabilities`** so the stored
   declaration is kept. It is `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"},
-  {"path": "data/users/{self}", "read": "interact", "write": "interact"}]}, "user": {}, "sample": {"images": true}}`
-  (`sample` with images since 2026-11-30, for reading photographs). Omit `icon` (it is `book`). Never publish
-  without `url`: that would create a second artifact.
+  {"path": "data/users/{self}", "read": "interact", "write": "interact"}, {"path": "shares", "read": "view",
+  "write": "admin"}]}, "user": {}, "sample": {"images": true}, "downloads": true}` (`sample` with images since
+  2026-11-30; `downloads` and the `shares` rule since 2026-12-19: every invitee reads shared snapshots, only the
+  owner writes them). Omit `icon` (it is `book`). Never publish without `url`: that would create a second artifact.
 - Who can save what: public-link visitors from outside the owner's account hold `view` and can never write the
   store, so their own texts stay in their browser. To give a friend synced texts, the owner invites them by email
   as **Editor** in the Share menu (that also lets them publish changes).
@@ -116,7 +117,15 @@ Consequences:
   page, as the platform docs say. Encoding a text into letters and digits inside a `#name` was rejected: the chat
   would have to encode thousands of characters by hand, and one slip would corrupt the text silently. So the
   text comes back by copy and paste, in the fixed format above.
-- Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it.
+- Sharing (public link) is set by the owner in the artifact's Share menu. Claude cannot change it. The artifact is
+  **invitation only** and every invitee is a **Viewer** (owner, 2026-12-19). Viewers and Commenters hold `view`: they
+  read the store but never write it, so their texts live in their browser (Exportar is their backup), and they
+  share by file, never by link.
+- **Phone test 2026-12-19** ("Teste de partilha", https://claude.ai/artifact/VJmwoBwGinpdcBg3Fa4SBY):
+  `navigator.share` does not exist in the frame (no share sheet, with or without files); `downloads.save` works
+  (platform confirmation "Let this artifact download a file?"); clipboard writes work; `https://wa.me/?text=` opens
+  WhatsApp with the message written (after a platform "Open this website?" prompt); `#p7k2m9` and `#p-7k2m` arrive.
+  The owner declined sending texts inside WhatsApp messages: Viewers share files, the owner shares links.
 
 ## Validation loop (mandatory, not optional)
 

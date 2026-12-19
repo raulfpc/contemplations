@@ -6,7 +6,7 @@
 // Claude and the store are stand-ins (tools/lib.js mockClaude); what is tested is
 // the app's behaviour around them, including refusing a structure that changed words.
 const zlib = require('zlib');
-const { launch, openPage, makePng, POEM_TEXT, check, finish } = require('./lib');
+const { launch, openPage, makePng, POEM, POEM_TEXT, TEXTS, check, finish } = require('./lib');
 
 // A tiny valid PNG to "photograph".
 function png() {
@@ -313,6 +313,40 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     const input = await p.evaluate(() => window.__lastSample.input);
     check(/"turn"/.test(input) && /tu"/.test(input) && /Do not write a note when the photographs are clear/.test(input), 'G: Claude is asked how each photo lies, and for notes only when worth checking, addressing the reader as tu');
     check(errors.length === 0, 'G: no page errors ' + errors.join('; '));
+  }
+
+  /* ---------- H. Exportar, clear the browser, Importar: everything comes back ---------- */
+  {
+    const { page: p, ctx, errors } = await openPage(browser, { open: false, touch: true, seed: [...TEXTS, POEM], mock: { sample: false, db: false } });
+    await p.waitForTimeout(300);
+    await p.evaluate(([a, b]) => {
+      Store.set({ order: [b, a, 'tpoem'], theme: 'dark', grouping: 'sentence', poemGrouping: 'stanza', mode: 'read', photoNotes: 'Títulos só com iniciais.' });
+      Store.setThrough(a, 12); Store.setThrough('tpoem', 4);
+    }, [TEXTS[0].id, TEXTS[1].id]);
+    await p.evaluate(() => location.reload()); await p.waitForTimeout(400);
+    const want = await p.evaluate(() => ({ titles: [...document.querySelectorAll('.cat-title')].map(t => t.textContent), texts: JSON.stringify(Library.all()),
+      s: (({ theme, grouping, poemGrouping, mode, photoNotes, through, order }) => ({ theme, grouping, poemGrouping, mode, photoNotes, through, order }))(Store.get()) }));
+    await p.tap('.cat-head [data-open-settings]'); await p.waitForTimeout(400); await p.tap('#exportBtn'); await p.waitForTimeout(400);
+    const file = (await p.evaluate(() => window.__downloads))[0];
+    await ctx.close();
+    // A browser with nothing in it (the data was cleared): the first screen offers the restore.
+    const { page: q, errors: e2 } = await openPage(browser, { open: false, touch: true, seed: [], mock: { sample: false, db: false } });
+    await q.waitForTimeout(300);
+    check(await vis(q, 'catEmpty') && await vis(q, 'emptyImport'), 'H: after clearing the browser, the first screen offers "Restaurar uma cópia ou importar textos"');
+    await q.tap('#emptyImport'); await q.waitForTimeout(300);
+    await q.setInputFiles('#impFile', { name: file.filename, mimeType: 'application/json', buffer: Buffer.from(file.text) }); await q.waitForTimeout(400);
+    await q.tap('#impApply'); await q.waitForTimeout(400);
+    const got = await q.evaluate(() => ({ titles: [...document.querySelectorAll('.cat-title')].map(t => t.textContent),
+      texts: Library.all().map(t => JSON.stringify([t.id, t.title, t.kind, t.paragraphs, t.createdAt])),
+      s: (({ theme, grouping, poemGrouping, mode, photoNotes, through, order }) => ({ theme, grouping, poemGrouping, mode, photoNotes, through, order }))(Store.get()) }));
+    const wantTexts = JSON.parse(want.texts).map(t => JSON.stringify([t.id, t.title, t.kind, t.paragraphs, t.createdAt]));
+    check(JSON.stringify(got.titles) === JSON.stringify(want.titles), 'H: the texts come back in the same order (' + got.titles.length + ')');
+    check(JSON.stringify(got.texts.sort()) === JSON.stringify(wantTexts.sort()), 'H: every text comes back word for word, with its id and date');
+    const ws = want.s, gs = got.s;
+    check(gs.theme === 'dark' && gs.grouping === 'sentence' && gs.poemGrouping === 'stanza' && gs.mode === 'read' && gs.photoNotes === ws.photoNotes,
+      'H: the settings and the instructions for Claude come back');
+    check(gs.through[TEXTS[0].id] === 12 && gs.through.tpoem === 4, 'H: where the reader stopped in each text comes back');
+    check(errors.length + e2.length === 0, 'H: no page errors ' + errors.concat(e2).join('; '));
   }
 
   /* ---------- D. closing the app right after saving ---------- */

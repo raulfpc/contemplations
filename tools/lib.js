@@ -130,7 +130,10 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
     const writable = !!(db && db.writable);
     const user = { id: async () => (signedIn ? 'u_test' : null), me: async () => ({ id: signedIn ? 'u_test' : null, name: '' }),
       isOwner: async () => writable, canEdit: async () => writable, can: async () => writable };
-    window.claude = { use: async (name) => (name === 'sample' ? sampleFn || null : name === 'db' ? dbApi || null : name === 'user' ? user || null : null) };
+    // The platform's download: records what was saved (window.__downloads) instead of asking the viewer.
+    const downloads = { save: async ({ filename, data }) => { (window.__downloads = window.__downloads || []).push({ filename, text: await data.text() }); } };
+    window.claude = { use: async (name) => (name === 'sample' ? sampleFn || null : name === 'db' ? dbApi || null : name === 'user' ? user || null
+      : name === 'downloads' ? downloads : null) };
   };
 }
 
