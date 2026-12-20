@@ -724,7 +724,7 @@ const CONVENTIONS = [
       const moved = JSON.stringify(after) === JSON.stringify([before[1], before[0]]) && await visible('catalogue') && !(await visible('contemplation'));
       await page.reload(); await page.waitForTimeout(400);
       const kept = JSON.stringify(await titles()) === JSON.stringify(after);
-      const synced = await ev(() => JSON.parse(localStorage.getItem('contemplacoes.v1')).order.join(','));
+      const synced = await ev(() => JSON.parse(localStorage.getItem('contemplacoes.v1@u_test')).order.join(','));
       await tap('.cat-item'); // and a tap afterwards opens normally
       const opens = await visible('contemplation') && (await ev(() => Store.get().currentId)) === after[0];
       if (!(moved && kept && opens)) console.log('   reorder', before, after, synced);
@@ -820,7 +820,7 @@ function scanAffordances(selectors) {
     if (f === null) return;
     sessionStorage.removeItem('__fresh');
     localStorage.clear();
-    localStorage.setItem('contemplacoes.texts.v1', f === '' ? JSON.stringify(fixture) : f);
+    localStorage.setItem('contemplacoes.texts.v1@u_test', f === '' ? JSON.stringify(fixture) : f);
   }, TEXTS);
   const selectors = AFFORDANCES.map(a => a.sel);
 

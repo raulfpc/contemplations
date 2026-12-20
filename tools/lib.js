@@ -110,10 +110,16 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
     const KEY = '__mockdb';
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
     const store = (o) => localStorage.setItem(KEY, JSON.stringify(o));
+    // db.failSets: the first N writes fail as "unavailable" (a moment without connection).
     const docRef = (path) => ({
       path,
       get: async () => { const o = load(); return { id: path.split('/').pop(), exists: path in o, data: () => o[path] }; },
-      set: async (data) => { if (!db.writable) return reject('invalid_argument'); const o = load(); o[path] = data; store(o); },
+      set: async (data) => {
+        if (!db.writable) return reject('invalid_argument');
+        const n = +localStorage.getItem('__mockfails') || 0;
+        if (n > 0) { localStorage.setItem('__mockfails', n - 1); return reject('unavailable'); }
+        const o = load(); o[path] = data; store(o);
+      },
       collection: (name) => colRef(path + '/' + name),
     });
     const colRef = (path) => ({
@@ -128,8 +134,12 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
     });
     const dbApi = db && { doc: docRef, collection: colRef };
     const writable = !!(db && db.writable);
-    const user = { id: async () => (signedIn ? 'u_test' : null), me: async () => ({ id: signedIn ? 'u_test' : null, name: '' }),
-      isOwner: async () => writable, canEdit: async () => writable, can: async () => writable };
+    // Who is signed in: 'u_test' (the owner when the store is writable), or, to test another account on the same
+    // browser, whoever localStorage.__mockuser names: {"id": "u_x", "owner": false}.
+    let who = null; try { who = JSON.parse(localStorage.getItem('__mockuser')); } catch (e) {}
+    const uid = signedIn ? (who && who.id) || 'u_test' : null, isOwner = who ? !!who.owner : writable;
+    const user = { id: async () => uid, me: async () => ({ id: uid, name: '' }),
+      isOwner: async () => isOwner, canEdit: async () => isOwner, can: async () => isOwner };
     // The platform's download: records what was saved (window.__downloads) instead of asking the viewer.
     const downloads = { save: async ({ filename, data }) => { (window.__downloads = window.__downloads || []).push({ filename, text: await data.text() }); } };
     window.claude = { use: async (name) => (name === 'sample' ? sampleFn || null : name === 'db' ? dbApi || null : name === 'user' ? user || null
@@ -149,7 +159,10 @@ async function openPage(browser, { width = 390, height = 760, scheme = 'light', 
   const ctx = await browser.newContext({
     viewport: { width, height }, colorScheme: scheme, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1,
   });
-  if (seed) await ctx.addInitScript(texts => { if (!localStorage.getItem('contemplacoes.texts.v1')) localStorage.setItem('contemplacoes.texts.v1', JSON.stringify(texts)); }, seed);
+  // The reader's texts are kept per account: "@u_test" with the stand-in viewer signed in, "@anon" signed out,
+  // and the plain key outside claude.ai.
+  const KEY = 'contemplacoes.texts.v1' + (mock ? (mock.user === false ? '@anon' : '@u_test') : '');
+  if (seed) await ctx.addInitScript(([texts, key]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(texts)); }, [seed, KEY]);
   if (mock) await ctx.addInitScript(mockClaude(mock), mock);
   const page = await ctx.newPage();
   const errors = [];

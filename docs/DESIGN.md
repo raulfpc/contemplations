@@ -268,3 +268,17 @@ faded at the ends of the list, absent when there is only one text. A text resume
 finished starts again, like a new track. Skipping replaces the text on the same layer (`c`): Back still goes to
 the list in one step instead of walking back through every text visited. On wide screens they sit in the bottom
 corners. At 360 px "Recomeçar?" still fits between the step arrows (tested).
+
+## One library per account on a shared browser (2026-12-20)
+
+What happened: in one Chrome profile the owner signed out and signed in as one of his Viewer accounts, and the
+Viewer saw the owner's whole library. The app's copy lived in the browser (the artifact's own sandbox address, so
+clearing claude.ai's data did not remove it) and was never tied to an account. Worse, had the Viewer added texts,
+the owner's next sync there would have sent them into his private library. Separately, an old text whose deletion
+(2026-12-09) never reached the store came back on a browser that downloaded the library afresh.
+
+Fix: `Who` asks the platform who is signed in before the first screen, and every copy is kept under that account
+(`…@<uid>`). Another account sees only its own library; the previous one waits for its owner (owner's choice (a)).
+Browser encryption per account was considered and left out: nothing secret is known to the page to make a key from,
+and the owner does not need it. Unmarked copies from before the fix are adopted only by the owner (no real Viewers
+existed yet, owner's choice). Library pushes are retried until confirmed, and one failure no longer stops the rest.

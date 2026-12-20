@@ -954,15 +954,47 @@ const Cloud = (() => {
   return { get };
 })();
 
+// Whose copy this browser shows. The browser keeps one copy per claude.ai account (the key ends in
+// "@<account id>"), so when someone else signs in on the same browser they see only their own library, and the
+// previous account's is kept aside for when it comes back. Outside claude.ai (a plain browser) there are no
+// accounts, and the original unmarked key is used. Copies saved before 2026-12-20 carry no account: only the
+// owner adopts one (his library is also in the store); anyone else starts clean (owner's choice).
+const Who = (() => {
+  let key = "";
+  const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  async function resolve() {
+    if (!window.claude || typeof window.claude.use !== "function") return (key = "");
+    let uid = null, owner = false;
+    try {
+      const u = await wait(window.claude.use("user"), 6000);
+      if (u) { uid = await wait(u.id(), 6000); owner = !!(await wait(u.isOwner().catch(() => false), 6000)); }
+    } catch (e) {}
+    key = "@" + (uid || "anon");
+    for (const base of ["contemplacoes.v1", "contemplacoes.texts.v1"]) {
+      try {
+        const old = localStorage.getItem(base);
+        if (old === null) continue;
+        if (owner && localStorage.getItem(base + key) === null) localStorage.setItem(base + key, old);
+        localStorage.removeItem(base);
+      } catch (e) {}
+    }
+    return key;
+  }
+  return { resolve, get key() { return key; } };
+})();
+
 const Store = (() => {
-  const KEY = "contemplacoes.v1";
+  const KEY = () => "contemplacoes.v1" + Who.key;
   const defaults = { view: "catalogue", currentId: null, mode: "memorize", grouping: "smart", poemGrouping: "line", theme: "auto", through: {}, order: [], photoNotes: "", updatedAt: 0 };
   let state = { ...defaults };
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) state = { ...defaults, ...JSON.parse(raw) };
-  } catch (e) {}
-  if (!state.through || typeof state.through !== "object") state.through = {};
+  function load() {
+    state = { ...defaults };
+    try {
+      const raw = localStorage.getItem(KEY());
+      if (raw) state = { ...defaults, ...JSON.parse(raw) };
+    } catch (e) {}
+    if (!state.through || typeof state.through !== "object") state.through = {};
+  }
 
   let remote = null, pushTimer = 0, pushing = false, dirty = false, touched = false;
   const listeners = [];
@@ -970,7 +1002,7 @@ const Store = (() => {
   function save(local = true) {
     state.updatedAt = Date.now();
     touched = true;
-    if (local) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+    if (local) { try { localStorage.setItem(KEY(), JSON.stringify(state)); } catch (e) {} }
     schedulePush();
   }
   function schedulePush(delay = 1500) {
@@ -998,7 +1030,7 @@ const Store = (() => {
       const r = snap.exists ? snap.data() : null;
       if (r && (r.updatedAt || 0) > (state.updatedAt || 0) && !touched) {
         state = { ...defaults, ...r, through: { ...(r.through || {}) } };
-        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+        try { localStorage.setItem(KEY(), JSON.stringify(state)); } catch (e) {}
         listeners.forEach(fn => fn());
       } else if (!r || (state.updatedAt || 0) > (r.updatedAt || 0)) {
         schedulePush(200);
@@ -1015,6 +1047,7 @@ const Store = (() => {
     set(patch) { Object.assign(state, patch); save(); },
     setThrough(id, n) { state.through[id] = n; save(); },
     onRemote(fn) { listeners.push(fn); },
+    load,
     connect
   };
 })();
@@ -1022,27 +1055,44 @@ const Store = (() => {
 // The viewer's own texts (poems, prayers, anything they add). Deleted texts leave a
 // small marker so the deletion also reaches their other devices.
 const Library = (() => {
-  const KEY = "contemplacoes.texts.v1";
+  const KEY = () => "contemplacoes.texts.v1" + Who.key;
   let items = [];
-  try { const raw = localStorage.getItem(KEY); if (raw) items = JSON.parse(raw); } catch (e) {}
-  if (!Array.isArray(items)) items = [];
+  function load() {
+    items = [];
+    try { const raw = localStorage.getItem(KEY()); if (raw) items = JSON.parse(raw); } catch (e) {}
+    if (!Array.isArray(items)) items = [];
+  }
   let col = null, status = "pending"; // pending → synced | local
   const listeners = [];
   const notify = () => listeners.forEach(fn => fn());
-  function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} }
+  function writeLocal() { try { localStorage.setItem(KEY(), JSON.stringify(items)); } catch (e) {} }
   function upsert(t) {
     const i = items.findIndex(x => x.id === t.id);
     if (i >= 0) items[i] = t; else items.push(t);
     writeLocal();
   }
+  // Every save and deletion is retried until the store confirms it (a deletion that never arrived once
+  // brought a deleted text back on another browser, 2026-12-19).
+  const pending = new Set();
+  let retryTimer = 0, retryDelay = 3000;
   async function pushOne(t) {
+    pending.add(t.id);
     if (!col) return false;
-    try { await col.doc(t.id).set(JSON.parse(JSON.stringify(t))); return true; }
+    try { await col.doc(t.id).set(JSON.parse(JSON.stringify(t))); pending.delete(t.id); retryDelay = 3000; return true; }
     catch (e) {
       if (!e || e.code !== "unavailable") { col = null; status = "local"; notify(); }
+      else { clearTimeout(retryTimer); retryTimer = setTimeout(flush, retryDelay); retryDelay = Math.min(retryDelay * 2, 60000); }
       return false;
     }
   }
+  async function flush() {
+    for (const id of [...pending]) {
+      const t = items.find(x => x.id === id);
+      if (!t) { pending.delete(id); continue; }
+      await pushOne(t);
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && pending.size && col) flush(); });
   async function connect() {
     const c = await Cloud.get();
     if (!c) { status = "local"; notify(); return; }
@@ -1055,9 +1105,10 @@ const Library = (() => {
         const l = items.find(x => x.id === r.id);
         if (r && r.id && (!l || (r.updatedAt || 0) > (l.updatedAt || 0))) upsert(r);
       }
+      // Send everything this browser has that the store lacks (one failure no longer stops the rest).
       for (const l of items.slice()) {
         const r = remote.get(l.id);
-        if (!r || (l.updatedAt || 0) > (r.updatedAt || 0)) { if (!(await pushOne(l))) break; }
+        if (!r || (l.updatedAt || 0) > (r.updatedAt || 0)) await pushOne(l);
       }
     } catch (e) { col = null; status = "local"; }
     notify();
@@ -1069,6 +1120,7 @@ const Library = (() => {
     remove(id) { const t = { id, deleted: true, updatedAt: Date.now() }; upsert(t); pushOne(t); },
     get status() { return status; },
     onChange(fn) { listeners.push(fn); },
+    load,
     connect
   };
 })();
@@ -3057,5 +3109,6 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   return { init };
 })();
 
-App.init();
+// First find out whose library to show, then start (a moment's blank screen at most).
+Who.resolve().then(() => { Store.load(); Library.load(); App.init(); });
 </script>

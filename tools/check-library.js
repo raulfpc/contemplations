@@ -349,6 +349,52 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(errors.length + e2.length === 0, 'H: no page errors ' + errors.concat(e2).join('; '));
   }
 
+  /* ---------- I. one browser, several claude.ai accounts; old copies; deletions that must reach the store ---------- */
+  {
+    const titles = q => q.evaluate(() => [...document.querySelectorAll('.cat-title')].map(t => t.textContent));
+    const as = async (q, who) => { await q.evaluate(w => { if (w) localStorage.setItem('__mockuser', JSON.stringify(w)); else localStorage.removeItem('__mockuser'); }, who); await q.reload(); await q.waitForTimeout(500); };
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: { writable: true } } });
+    await p.waitForTimeout(500);
+    const ownerTitles = await titles(p);
+    check(ownerTitles.length === 2, 'I: the owner sees his two texts');
+    await as(p, { id: 'u_viewer', owner: false });
+    check(await vis(p, 'catEmpty') && (await titles(p)).length === 0, 'I: another account signed in on the same browser sees none of them (its own, empty library)');
+    await p.tap('#emptyExample'); await p.waitForTimeout(300);
+    await as(p, null);
+    check(JSON.stringify(await titles(p)) === JSON.stringify(ownerTitles), 'I: back as the owner: his texts, kept aside, and not the other account\'s');
+    check(!(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('__mockdb') || '{}')).some(k => k.includes('exemplo')))), 'I: nothing of the other account reached the owner\'s store');
+    await as(p, { id: 'u_viewer', owner: false });
+    check(JSON.stringify(await titles(p)) === '["Autopsicografia"]', 'I: back as the other account: only its own text');
+    // Copies from before the update carry no account: the owner adopts one; anyone else starts clean.
+    const legacy = async (who, texts) => {
+      await p.evaluate(([w, t]) => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('contemplacoes.')) localStorage.removeItem(k);
+        localStorage.setItem('contemplacoes.texts.v1', JSON.stringify(t)); localStorage.setItem('contemplacoes.v1', JSON.stringify({ theme: 'dark', updatedAt: 1 }));
+        if (w) localStorage.setItem('__mockuser', JSON.stringify(w)); else localStorage.removeItem('__mockuser');
+        localStorage.removeItem('__mockdb');
+      }, [who, texts]);
+      await p.reload(); await p.waitForTimeout(500);
+      return p.evaluate(() => ({ old: localStorage.getItem('contemplacoes.texts.v1') !== null, theme: Store.get().theme }));
+    };
+    let r = await legacy({ id: 'u_viewer', owner: false }, TEXTS);
+    check(await vis(p, 'catEmpty') && !r.old && r.theme === 'auto', 'I: an old unmarked copy is dropped when a Viewer is the first to sign in after the update');
+    r = await legacy(null, TEXTS);
+    check((await titles(p)).length === 2 && !r.old && r.theme === 'dark', 'I: an old unmarked copy is adopted when the owner is the first to sign in');
+    // A deletion that fails once (no connection) still reaches the store.
+    await p.evaluate(() => localStorage.setItem('__mockfails', '1'));
+    const gone = TEXTS[0].id;
+    await p.evaluate(id => Library.remove(id), gone);
+    await p.waitForTimeout(500);
+    const notYet = await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('__mockdb') || '{}'); const k = Object.keys(d).find(k => k.endsWith('/texts/' + id)); return !k || !d[k].deleted; }, gone);
+    await p.waitForTimeout(4000);
+    const arrived = await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('__mockdb') || '{}'); const k = Object.keys(d).find(k => k.endsWith('/texts/' + id)); return !!k && d[k].deleted === true; }, gone);
+    check(notYet && arrived, 'I: a deletion that failed (no connection) is retried and reaches the store');
+    check(errors.length === 0, 'I: no page errors ' + errors.join('; '));
+    const { page: q } = await openPage(browser, { open: false, seed: null });
+    await q.evaluate(t => localStorage.setItem('contemplacoes.texts.v1', JSON.stringify(t)), TEXTS); await q.reload(); await q.waitForTimeout(400);
+    check((await titles(q)).length === 2, 'I: outside claude.ai (a plain browser, no accounts) the copy is used as it is');
+  }
+
   /* ---------- D. closing the app right after saving ---------- */
   for (const writable of [false, true]) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,
