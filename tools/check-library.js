@@ -390,6 +390,19 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     const arrived = await p.evaluate(id => { const d = JSON.parse(localStorage.getItem('__mockdb') || '{}'); const k = Object.keys(d).find(k => k.endsWith('/texts/' + id)); return !!k && d[k].deleted === true; }, gone);
     check(notYet && arrived, 'I: a deletion that failed (no connection) is retried and reaches the store');
     check(errors.length === 0, 'I: no page errors ' + errors.join('; '));
+    // An account opening the app on a browser it never used: while its library comes from the store, the list is
+    // blank (no first-visit screen offering buttons for a moment), then the texts appear.
+    {
+      const { page: w } = await openPage(browser, { open: false, touch: true, seed: null, mock: { sample: false, db: { writable: true, delayMs: 1500 } } });
+      await w.evaluate(t => { const o = {}; for (const x of t) o['data/users/u_test/library/texts/' + x.id] = x; localStorage.setItem('__mockdb', JSON.stringify(o)); }, TEXTS);
+      await w.reload(); await w.waitForTimeout(600);
+      const blank = !(await vis(w, 'catEmpty')) && (await titles(w)).length === 0;
+      await w.waitForTimeout(1800);
+      check(blank && (await titles(w)).length === 2 && !(await vis(w, 'catEmpty')), 'I: while the library comes from the store the list stays blank (no first-visit screen in between), then the texts appear');
+      const { page: v } = await openPage(browser, { open: false, touch: true, seed: null, mock: { sample: false, db: { writable: false, delayMs: 1500 } } });
+      await v.waitForTimeout(700);
+      check(await vis(v, 'catEmpty'), 'I: a Viewer with no texts sees the first-visit screen without waiting');
+    }
     const { page: q } = await openPage(browser, { open: false, seed: null });
     await q.evaluate(t => localStorage.setItem('contemplacoes.texts.v1', JSON.stringify(t)), TEXTS); await q.reload(); await q.waitForTimeout(400);
     check((await titles(q)).length === 2, 'I: outside claude.ai (a plain browser, no accounts) the copy is used as it is');

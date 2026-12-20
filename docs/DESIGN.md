@@ -282,3 +282,9 @@ Fix: `Who` asks the platform who is signed in before the first screen, and every
 Browser encryption per account was considered and left out: nothing secret is known to the page to make a key from,
 and the owner does not need it. Unmarked copies from before the fix are adopted only by the owner (no real Viewers
 existed yet, owner's choice). Library pushes are retried until confirmed, and one failure no longer stops the rest.
+
+Follow-up (owner's test, 2026-12-20): signing in as the owner on a browser he had never used showed the
+first-visit screen for a split second before his library arrived from the store. Now, while an account's library
+is still coming from the store and nothing is local yet, the list stays blank; the first-visit screen appears only
+once it is certain there are no texts (or after 5 s, if the store never answers). Viewers, who have no store, see
+it at once.

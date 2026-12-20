@@ -126,6 +126,7 @@ function mockClaude({ sample = false, db = false, user = true } = {}) {
       path,
       doc: (id) => docRef(path + '/' + id),
       get: async () => {
+        if (db.delayMs) await wait(db.delayMs); // a slow connection to the store
         const o = load();
         const docs = Object.keys(o).filter(k => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/'))
           .map(k => ({ id: k.split('/').pop(), exists: true, data: () => o[k] }));

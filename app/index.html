@@ -1643,6 +1643,9 @@ const App = (() => {
     if (reorder) return; // a row is being dragged: rebuilt when it is dropped
     const mine = orderedMine();
     const empty = !mine.length && !CONTEMPLATIONS.length;
+    // An account whose library is still coming from the store (e.g. on a browser it never used) sees a blank list
+    // for that moment, not the first-visit screen and its buttons (at most a few seconds: see init).
+    if (empty && Library.status === "pending" && !listWaitOver) { list.hidden = true; $("catEmpty").hidden = true; return; }
     list.hidden = empty;
     $("catEmpty").hidden = !empty;
     $("emptyNote").hidden = Library.status !== "local";
@@ -2186,6 +2189,8 @@ const App = (() => {
     $("xBack").addEventListener("click", () => { if (X_STEPS[layer()]) history.back(); else hideX(); });
     addEventListener("hashchange", handleHash);
   }
+
+  let listWaitOver = false;
 
   /* ---- views ---- */
   function showCatalogue(save = true) {
@@ -3104,6 +3109,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     Store.onRemote(applyRemote);
     Store.connect();
     Library.connect();
+    setTimeout(() => { listWaitOver = true; if (Library.status === "pending") buildCatalogue(); }, 5000);
   }
 
   return { init };
