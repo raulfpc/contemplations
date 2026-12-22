@@ -104,15 +104,16 @@ svg { display: block; }
 /* ---------- Contemplation: portrait grid ---------- */
 .contemplation {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-columns: 48px 48px minmax(0, 1fr) 48px 48px;
   grid-template-rows: 56px auto auto minmax(0, 1fr);
   grid-template-areas:
-    "back top set"
-    "title title title"
-    "mode mode mode"
-    "panel panel panel";
+    "back . top notes set"
+    "title title title title title"
+    "mode mode mode mode mode"
+    "panel panel panel panel panel";
 }
 #backBtn { grid-area: back; align-self: center; margin-left: -8px; }
+#notesBtn { grid-area: notes; align-self: center; justify-self: end; margin-right: -4px; }
 #settingsBtn { grid-area: set; align-self: center; justify-self: end; margin-right: -8px; }
 .top-label {
   grid-area: top; align-self: center; justify-self: center; margin: 0;
@@ -354,7 +355,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 }
 .editor { display: flex; flex-direction: column; }
 .ed-bar { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; height: 56px; align-items: center; flex: none; }
-.ed-bar #edBack { margin-left: -8px; }
+.ed-bar > .icon-btn:first-child { margin-left: -8px; }
 .ed-bar .top-label { grid-area: auto; grid-column: 2; justify-self: center; margin: 0; font-size: 17px; font-weight: 600; color: var(--muted); }
 .ed-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 32px; }
 .ed-step { display: grid; gap: 12px; max-width: 34em; margin: 0 auto; padding-top: 8px; }
@@ -380,7 +381,12 @@ a.ed-option { color: inherit; text-decoration: none; }
   background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
 }
 .editor textarea { min-height: 16em; resize: vertical; }
-.editor input:focus, .editor textarea:focus { outline: 2px solid var(--muted); outline-offset: 1px; }
+.editor #edNotes { min-height: 7em; }
+/* A text's notes: one large field that grows with what is in it. */
+.editor #tnArea { min-height: 45vh; font-size: 19px; line-height: 1.6; resize: none; field-sizing: content; }
+#tnTitle { margin: 4px 0 0; font-size: 20px; font-weight: 650; line-height: 1.3; text-wrap: balance; }
+@media (max-height: 600px) { .editor #tnArea { min-height: 38vh; } }
+.editor input:focus, .editor textarea:focus { outline: 2px solid var(--muted); outline-offset: -2px; }
 .editor .seg { justify-self: start; }
 .ed-photos { display: grid; gap: 10px; }
 .ed-pages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
@@ -460,6 +466,8 @@ a.ed-option { color: inherit; text-decoration: none; }
   .memorize.at-end .hint { left: calc(50% + 34px); right: 0; padding-inline: 0; text-align: left; }
 }
 
+@media (max-width: 350px) { .contemplation .top-label { font-size: 15px; } }
+
 /* ---------- Short landscape (phones on their side): one compact header row ---------- */
 @media (min-aspect-ratio: 1/1) and (max-height: 600px) {
   .empty {
@@ -468,11 +476,11 @@ a.ed-option { color: inherit; text-decoration: none; }
   }
   .empty-actions { align-self: end; padding-bottom: 6px; }
   .contemplation {
-    grid-template-columns: 48px minmax(0, 1fr) auto 48px;
+    grid-template-columns: 48px minmax(0, 1fr) auto 48px 48px;
     grid-template-rows: 56px minmax(0, 1fr);
     grid-template-areas:
-      "back title mode set"
-      "panel panel panel panel";
+      "back title mode notes set"
+      "panel panel panel panel panel";
     column-gap: 8px;
   }
   .contemplation .top-label { display: none; }
@@ -530,6 +538,9 @@ a.ed-option { color: inherit; text-decoration: none; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <p class="top-label">Contemplações</p>
+    <button class="icon-btn" id="notesBtn" aria-label="Notas">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9.5 11h6M9.5 14h6M9.5 17h3.5"/></svg>
+    </button>
     <button class="icon-btn" id="settingsBtn" data-open-settings aria-label="Preferências">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
     </button>
@@ -597,8 +608,8 @@ a.ed-option { color: inherit; text-decoration: none; }
         <input type="file" id="edFile" accept="image/*" multiple hidden>
       </div>
       <div class="ed-step" id="edPagesStep" hidden>
-        <p class="ed-lead">As páginas são lidas por esta ordem. Junta todas as páginas do texto antes de continuar.</p>
-        <p class="ed-help">Toca numa página para a recortar, se só uma parte dela for para transcrever.</p>
+        <p class="ed-lead" id="edPagesLead"></p>
+        <p class="ed-help">Toca numa página para a recortar, se só uma parte dela for para ler.</p>
         <ol class="ed-pages" id="edPages"></ol>
         <p class="ed-error" id="edPagesError" role="alert"></p>
         <button class="btn" id="edAddPage">
@@ -608,7 +619,7 @@ a.ed-option { color: inherit; text-decoration: none; }
         <button class="btn primary" id="edReadPages">Ler as páginas</button>
       </div>
       <div class="ed-step ed-crop-step" id="edCropStep" hidden>
-        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o texto a transcrever, ou desenha um recorte novo sobre a fotografia.</p>
+        <p class="ed-help" id="edCropHelp">Arrasta os cantos ou os lados até ficar só o que o Claude deve ler, ou desenha um recorte novo sobre a fotografia.</p>
         <div class="crop" id="edCrop"><img id="edCropImg" alt=""><div class="crop-box" id="edCropBox"><i></i><i></i><i></i><i></i></div></div>
         <div class="crop-actions">
           <button class="btn" id="edCropRetake">Tirar outra</button>
@@ -645,6 +656,8 @@ a.ed-option { color: inherit; text-decoration: none; }
         <label class="ed-label" for="edText">Texto</label>
         <p class="ed-help" id="edHelp"></p>
         <textarea id="edText" rows="14" spellcheck="false" lang="pt"></textarea>
+        <label class="ed-label" for="edNotes">Notas</label>
+        <textarea id="edNotes" rows="4" lang="pt" placeholder="O propósito deste texto, o objeto da meditação… Podes deixar em branco."></textarea>
         <div class="ed-photos" id="edPhotosView" hidden></div>
         <p class="ed-note" id="edLocal" hidden>Fica guardado só neste dispositivo.</p>
         <p class="ed-error" id="edSaveError" role="alert"></p>
@@ -715,10 +728,28 @@ a.ed-option { color: inherit; text-decoration: none; }
     </div>
     <div class="ed-body" id="notesBody">
       <div class="ed-step">
-        <p class="ed-lead">O Claude segue estas instruções sempre que transcreve fotografias tuas, além de copiar o texto palavra por palavra.</p>
+        <p class="ed-lead">O Claude segue estas instruções sempre que lê fotografias tuas. Podes dizer-lhe o que deve ir para o texto, copiado palavra por palavra, e o que deve ir para as notas.</p>
         <label class="ed-label" for="notesArea">As tuas instruções</label>
         <textarea id="notesArea" rows="8" lang="pt" placeholder="Por exemplo: quando o título estiver todo em maiúsculas, escreve-o só com as iniciais em maiúscula (Meditação em Renúncia)."></textarea>
         <p class="ed-help">Ficam guardadas automaticamente, só para ti.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- A text's notes (from the text, above it) -->
+  <section class="editor notes-view" id="tnView" hidden>
+    <div class="ed-bar">
+      <button class="icon-btn" id="tnBack" aria-label="Voltar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <p class="top-label">Notas</p>
+    </div>
+    <div class="ed-body" id="tnBody">
+      <div class="ed-step">
+        <label id="tnTitle" for="tnArea"></label>
+        <textarea id="tnArea" rows="8" lang="pt" placeholder="O propósito deste texto, o objeto da meditação…"></textarea>
+        <button class="btn" id="tnPhotos" hidden>Ler das fotografias</button>
+        <input type="file" id="tnFile" accept="image/*" multiple hidden>
       </div>
     </div>
   </section>
@@ -1186,9 +1217,11 @@ const Importer = (() => {
       kind: r.kind === "prose" ? "prose" : "poem", stanzas,
       doubts: Array.isArray(r.doubts) ? r.doubts.map(d => String(d).trim()).filter(Boolean) : [],
       turn: Array.isArray(r.turn) ? r.turn.map(t => [0, 90, 180, 270].includes(+t) ? +t : 0) : [],
+      about: aboutText(r),
       notes: Array.isArray(r.notes) ? r.notes.map(n => String(n).trim()).filter(Boolean).slice(0, 5) : []
     };
   }
+  const aboutText = r => (Array.isArray(r.about) ? r.about.join("\n\n") : typeof r.about === "string" ? r.about : "").trim();
   const editable = (kind, stanzas) => stanzas.map(b => b.join(kind === "poem" ? "\n" : " ")).join("\n\n");
 
   // Without Claude: blank lines separate stanzas, every other line break is a verse.
@@ -1226,9 +1259,20 @@ The text:
 - A photograph may be sideways or upside down: read it the right way up, and say in "turn", for each photograph in order, how many degrees clockwise it must be turned to read upright: 0, 90, 180 or 270.
 - A new paragraph shows as an indented first line or extra space before it. A line that starts at the margin, with no extra space before it, continues the paragraph, even after a sentence that ended at the end of the previous line.
 - The reader may have cropped each photograph to exactly the part to transcribe, so a page can start or end mid-page; that is not missing text.
-- "notes": at most three short notes for the reader, only about something they could not easily see for themselves and should really check: text you left out, a sentence or word clearly cut off at the edge of a page, an unclear page order. Do not write a note when the photographs are clear. Write them in European Portuguese, addressing the reader as "tu" (for example "Confere…", never "Confirme…"). Empty if none.
+- "about": the reader's study notes on this text, in European Portuguese: a short summary (one to four sentences) of the purpose of the contemplation and the object of the meditation. Take it only from what the photographs say, usually the explanation printed around the text; that explanation belongs here, not in "stanzas". This is the only field you write in your own words. Use "" when the pages say nothing about it; never fill it from your own knowledge.
+- "notes": at most three short notes for the reader, only about something they could not easily see for themselves and should really check: text you left out (not the explanation you used for "about"), a sentence or word clearly cut off at the edge of a page, an unclear page order. Do not write a note when the photographs are clear. Write them in European Portuguese, addressing the reader as "tu" (for example "Confere…", never "Confirme…"). Empty if none.
 
-Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "prose", "stanzas": [[string]], "doubts": [string], "notes": [string], "turn": [number]}`;
+Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "prose", "stanzas": [[string]], "doubts": [string], "about": string, "notes": [string], "turn": [number]}`;
+
+  // Only the notes, for a text that is already in the library.
+  const NOTES = `These photographs show pages of a book around a text that someone memorises word for word. Write their study notes on it: a short summary (one to four sentences), in European Portuguese, of the purpose of the contemplation and the object of the meditation.
+
+- Take it only from what the photographs say; never fill it from your own knowledge.
+- Do not copy the text itself: the reader already has it.
+- A photograph may be sideways or upside down: read it the right way up.
+- Use "" when the pages say nothing about it.
+
+Reply with only JSON: {"about": string}`;
 
   async function fromPaste(raw, signal) {
     const fallback = local(raw);
@@ -1243,23 +1287,32 @@ Reply with only JSON: {"title": string, "author": string, "kind": "poem" | "pros
 
   // The reader's own instructions (Preferências → Instruções para o Claude), added to every transcription.
   const ownNotes = () => String(Store.get().photoNotes || "").trim();
-  function photosPrompt() {
+  function withOwnNotes(prompt) {
     const n = ownNotes();
-    return n ? PHOTOS + `\n\nThe reader's own instructions for transcribing their photographs follow. Follow them; where they differ from the rules above, they win, because they are the reader's choice:\n"""\n${n}\n"""` : PHOTOS;
+    return n ? prompt + `\n\nThe reader's own instructions for their photographs follow (the reader calls "stanzas" the text and "about" the notes, "notas"). Follow them; where they differ from the rules above, they win, because they are the reader's choice:\n"""\n${n}\n"""` : prompt;
   }
   async function fromPhotos(files, signal) {
     const s = await sampler();
     if (!s) throw { code: "not_granted" };
     // The most capable family this view offers, thinking hard: reading print exactly is worth the wait.
-    const r = shape(await s.json(photosPrompt(), { images: [...files], modelTier: await tier(s, "complex"), effort: "high", signal }));
+    const r = shape(await s.json(withOwnNotes(PHOTOS), { images: [...files], modelTier: await tier(s, "complex"), effort: "high", signal }));
     if (!r) throw { code: "empty_completion" };
     // Doubts must be words that are really in the transcription; anything else is not a word to check.
     const body = r.stanzas.flat().join(" ");
     const doubts = r.doubts.filter(d => d.length <= 40 && d.split(/\s+/).length <= 4 && body.includes(d)).slice(0, 12);
-    return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts, notes: r.notes, turn: r.turn, how: "photos" };
+    return { title: r.title, author: r.author, kind: r.kind, text: editable(r.kind, r.stanzas), doubts, about: r.about, notes: r.notes, turn: r.turn, how: "photos" };
+  }
+  // The notes alone, for text t. "" when the pages say nothing about it.
+  async function notesFromPhotos(files, t, signal) {
+    const s = await sampler();
+    if (!s) throw { code: "not_granted" };
+    const prompt = withOwnNotes(NOTES) + `\n\nThe text, titled ${JSON.stringify(t.title)}:\n"""\n${t.paragraphs.join("\n\n")}\n"""`;
+    const r = await s.json(prompt, { images: [...files], modelTier: await tier(s, "complex"), effort: "high", signal });
+    if (!r || typeof r !== "object") throw { code: "invalid_json" };
+    return aboutText(r);
   }
 
-  return { photoLimits, photoStatus, fromPaste, fromPhotos, local, ownNotes, available: async () => !!(await sampler()) };
+  return { photoLimits, photoStatus, fromPaste, fromPhotos, notesFromPhotos, local, ownNotes, available: async () => !!(await sampler()) };
 })();
 
 /* =====================================================================
@@ -1790,6 +1843,59 @@ const App = (() => {
     document.addEventListener("keydown", e => { if (e.key === "Escape" && reorder) drop(false); });
   }
 
+  /* ---- a text's notes ----
+     A screen above the text (layer "tn"): one field, always editable, saved as it is typed (text.notes, so it
+     syncs, exports and is shared with the text). "Ler das fotografias" has Claude write it from photographs of
+     the pages: the editor's own pages and cropping screens ("ed2", "edcrop"), in mode "notes", above "tn". The
+     result replaces the notes; the text itself is never touched. */
+  const tnView = $("tnView");
+  let tnId = null, tnTimer = 0, tnStash = null;
+  function showTn() {
+    tnId = current.id;
+    $("tnTitle").textContent = current.title;
+    $("tnArea").value = (Library.find(tnId) || current).notes || "";
+    tnView.hidden = false;
+    $("tnBody").scrollTop = 0;
+    Importer.photoStatus().then(({ limits: l }) => {
+      $("tnPhotos").hidden = !l;
+      photoMax = l ? l.maxCount : 0;
+      if (l) $("tnFile").accept = $("edFile").accept = l.mediaTypes.join(",");
+    });
+  }
+  function saveTn() {
+    clearTimeout(tnTimer); tnTimer = 0;
+    const t = tnId && Library.find(tnId), v = $("tnArea").value;
+    if (t && (t.notes || "") !== v) Library.save({ ...t, notes: v });
+  }
+  function hideTn() { if (tnTimer) saveTn(); tnView.hidden = true; }
+  // A newer copy arrived from another device: show it, unless the reader is in the middle of typing.
+  function refreshTn() { const t = Library.find(tnId); if (!tnView.hidden && !tnTimer && t) $("tnArea").value = t.notes || ""; }
+  function startNotesPhotos(files) {
+    if (!files.length || layer() !== "tn" || !tnId) return;
+    const id = tnId;
+    tnStash = { pages, draft, src: ed.src }; // a new text in progress waits, untouched
+    pages = []; draft = null;
+    ed = { mode: "notes", id, step: "edPagesStep", abort: null, src: "pages" };
+    hideTn();
+    view.hidden = true; editor.hidden = false;
+    addPages(files);
+  }
+  function endNotesPhotos() {
+    pages.forEach(freePage);
+    ({ pages, draft } = tnStash);
+    ed = { mode: "new", id: null, step: "edChoose", abort: null, src: tnStash.src };
+    tnStash = null;
+  }
+  function bindTn() {
+    $("notesBtn").addEventListener("click", () => { if (current && isOwn(current) && layer() === "c") { pushLayer("tn"); showTn(); } });
+    $("tnBack").addEventListener("click", () => { if (layer() === "tn") history.back(); else hideTn(); });
+    $("tnArea").addEventListener("input", () => { clearTimeout(tnTimer); tnTimer = setTimeout(saveTn, 600); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && tnTimer) saveTn(); });
+    addEventListener("pagehide", () => { if (tnTimer) saveTn(); });
+    $("tnPhotos").addEventListener("click", () => $("tnFile").click());
+    $("tnFile").addEventListener("change", e => { const f = e.target.files ? [...e.target.files] : []; e.target.value = ""; startNotesPhotos(f); });
+  }
+
   /* ---- the reader's own instructions for transcriptions ----
      A screen above the preferences sheet (layer "notes", pushed over "sheet"): Back, ‹ and Escape return
      to the sheet, still open beneath. Saved as they are typed, in the reader's synced state. */
@@ -1797,7 +1903,7 @@ const App = (() => {
   function notesSummary() {
     const n = String(Store.get().photoNotes || "").trim();
     $("photoNotesNote").textContent = n ? "«" + (n.length > 70 ? n.slice(0, 70).trimEnd() + "…" : n) + "»"
-      : "Como queres que as tuas fotografias sejam transcritas: títulos, maiúsculas, o que deixar de fora.";
+      : "Como queres que as tuas fotografias sejam lidas: os títulos, o que vai para o texto, o que vai para as notas.";
   }
   function showNotes() {
     $("notesArea").value = Store.get().photoNotes || "";
@@ -1826,7 +1932,7 @@ const App = (() => {
   const pad = n => String(n).padStart(2, "0");
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const slug = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "texto";
-  const textData = t => ({ id: t.id, title: t.title, author: t.author || "", kind: kindOf(t), paragraphs: [...t.paragraphs], createdAt: t.createdAt || 0, updatedAt: t.updatedAt || 0 });
+  const textData = t => ({ id: t.id, title: t.title, author: t.author || "", kind: kindOf(t), paragraphs: [...t.paragraphs], notes: t.notes || "", createdAt: t.createdAt || 0, updatedAt: t.updatedAt || 0 });
   const kindWord = k => (k === "poem" ? "Poema" : "Prosa");
 
   // A history entry for a screen of this flow, counting how deep the flow is (to leave it in one go).
@@ -1883,7 +1989,8 @@ const App = (() => {
     const paragraphs = t.paragraphs.filter(x => typeof x === "string" && x.trim());
     if (!paragraphs.length) return null;
     return { id: t.id.slice(0, 80), title: t.title.slice(0, 300), author: typeof t.author === "string" ? t.author : "",
-      kind: t.kind === "poem" ? "poem" : "prose", paragraphs, createdAt: +t.createdAt || Date.now(), updatedAt: +t.updatedAt || 0 };
+      kind: t.kind === "poem" ? "poem" : "prose", paragraphs, createdAt: +t.createdAt || Date.now(), updatedAt: +t.updatedAt || 0,
+      ...(typeof t.notes === "string" ? { notes: t.notes } : {}) }; // files from before 2026-12-22 have no notes: they say nothing about them
   }
   function cleanSettings(x) {
     if (!x || typeof x !== "object") return null;
@@ -1904,7 +2011,7 @@ const App = (() => {
     return { texts, settings: cleanSettings(d.settings), order: Array.isArray(d.order) ? d.order.filter(x => typeof x === "string") : [] };
   }
   const sameText = (a, b) => a.title === b.title && (a.author || "") === (b.author || "") && kindOf(a) === kindOf(b)
-    && a.paragraphs.join("\n\n") === b.paragraphs.join("\n\n");
+    && a.paragraphs.join("\n\n") === b.paragraphs.join("\n\n") && (b.notes === undefined || (a.notes || "").trim() === b.notes.trim());
   function startImport(data) {
     imp = { items: data.texts.map(t => {
       const mine = Library.find(t.id);
@@ -1981,7 +2088,7 @@ const App = (() => {
     for (const it of imp.items) {
       if (!it.take) continue;
       if (it.status === "new") { Library.save({ ...it.t }); newIds.push(it.t.id); }
-      else if (it.status === "diff") Library.save({ ...it.t, createdAt: it.mine.createdAt || it.t.createdAt });
+      else if (it.status === "diff") Library.save({ notes: it.mine.notes || "", ...it.t, createdAt: it.mine.createdAt || it.t.createdAt });
     }
     const all = orderedMine().map(t => t.id);
     if (imp.settings && imp.useSettings) {
@@ -2031,6 +2138,7 @@ const App = (() => {
       const h = document.createElement("p"); h.className = "diff-who"; h.textContent = who;
       const body = document.createElement("p"); body.className = "diff-text";
       if (text === null) { body.classList.add("none"); body.textContent = "(não tem este parágrafo)"; }
+      else if (!text.trim()) { body.classList.add("none"); body.textContent = "(vazio)"; }
       else body.append(markWords(text, kept, tag));
       box.append(h, body); return box;
     };
@@ -2064,6 +2172,7 @@ const App = (() => {
     };
     for (const o of ops) { if (o[0] >= 0 && o[1] >= 0) { flush(); gap = true; } else run.push(o); }
     flush();
+    if (b.notes !== undefined && (a.notes || "").trim() !== b.notes.trim()) box.append(diffPair(a.notes || "", b.notes, "As tuas notas", "As notas recebidas"));
     $("diffKeep").classList.toggle("on", !it.take);
     $("diffTake").classList.toggle("on", it.take);
   }
@@ -2208,6 +2317,7 @@ const App = (() => {
     current = c;
     atoms = TextModel.atoms(c);
     $("cTitle").textContent = c.title;
+    $("notesBtn").hidden = !isOwn(c);
     const art = $("readText");
     art.textContent = "";
     art.classList.toggle("poem", kindOf(c) === "poem");
@@ -2445,7 +2555,7 @@ const App = (() => {
   function step(name) {
     ed.step = name;
     for (const s of STEPS) $(s).hidden = s !== name;
-    $("edHeading").textContent = name === "edCropStep" && crop ? `Recortar a página ${crop.k + 1}` : ed.mode === "edit" ? "Editar texto" : "Novo texto";
+    $("edHeading").textContent = name === "edCropStep" && crop ? `Recortar a página ${crop.k + 1}` : ed.mode === "edit" ? "Editar texto" : ed.mode === "notes" ? "Notas" : "Novo texto";
     $("edBody").scrollTop = 0;
   }
   function edError(msg, where = "edChooseError") { $(where).textContent = msg || ""; }
@@ -2460,7 +2570,7 @@ const App = (() => {
       const t = Library.find(editId);
       ed = { mode: "edit", id: editId, step: "edReview", abort: null };
       $("edHeading").textContent = "Editar texto";
-      review({ title: t.title, author: t.author || "", kind: kindOf(t), text: TextModel.toEditable(t.paragraphs), doubts: [], how: "edit", photos: [] });
+      review({ title: t.title, author: t.author || "", kind: kindOf(t), text: TextModel.toEditable(t.paragraphs), about: t.notes || "", doubts: [], how: "edit", photos: [] });
     } else {
       ed = { mode: "new", id: null, step: "edChoose", abort: null, src: ed.src || "paste" };
       $("edHeading").textContent = "Novo texto";
@@ -2486,7 +2596,9 @@ const App = (() => {
     if (ed.abort) { ed.abort.abort(); ed.abort = null; }
     leaveCrop();
     editor.hidden = true;
-    if (ed.mode === "edit" && byId(ed.id)) open(ed.id, false); else showCatalogue();
+    const { mode, id } = ed;
+    if (mode === "notes") endNotesPhotos();
+    if (mode !== "new" && byId(id)) open(id, false); else showCatalogue();
   }
   function showSource() {
     if (ed.src === "pages" && pages.length) { renderPages(); step("edPagesStep"); }
@@ -2506,6 +2618,7 @@ const App = (() => {
     if (ed.mode === "new") draft = r;
     $("edTitle").value = r.title || "";
     $("edText").value = r.text || "";
+    $("edNotes").value = r.about || "";
     setSeg($("kindSeg"), r.kind, false);
     helpText(r.kind);
     const box = $("edReviewNote");
@@ -2545,12 +2658,14 @@ Regras:
 - Se as páginas mostrarem parte de outro texto (por exemplo, o fim do texto anterior antes do título), deixa-a de fora.
 - Se for um poema: um verso por linha, mesmo que na página um verso longo continue na linha seguinte, e uma linha em branco entre estrofes.
 - Se for prosa: um parágrafo por linha e uma linha em branco entre parágrafos. Um parágrafo novo vê-se por um recuo na primeira linha ou por um espaço a mais antes dela; sem isso, a linha continua o mesmo parágrafo.
-- Uma fotografia pode estar de lado ou ao contrário: lê-a na posição certa.@@OWN@@
+- Uma fotografia pode estar de lado ou ao contrário: lê-a na posição certa.
+- Só nas NOTAS usas palavras tuas: um resumo curto do propósito da contemplação e do objeto da meditação, tirado apenas do que as páginas dizem à volta do texto. Essa explicação não entra no texto. Se as páginas não o disserem, escreve Sem notas.@@OWN@@
 
 Responde com um único bloco de código, exatamente neste formato e sem mais nada dentro dele:
 
 TÍTULO: o título, ou Sem título
 TIPO: poema ou prosa
+NOTAS: o resumo, ou Sem notas
 ---
 o texto completo
 
@@ -2559,11 +2674,12 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
   // The reply the chat gives back (see CHAT_PROMPT): title, kind and text, ready for the review.
   function parseChatReply(raw) {
     const t = String(raw).replace(/\r\n?/g, "\n").trim().replace(/^```[^\n]*\n/, "").replace(/\n```\s*$/, "").trim();
-    const m = t.match(/^T[ÍI]TULO:[ \t]*(.*)\nTIPO:[ \t]*(poema|prosa)[ \t]*\n-{3,}[ \t]*\n([\s\S]*\S)/i);
+    const m = t.match(/^T[ÍI]TULO:[ \t]*(.*)\nTIPO:[ \t]*(poema|prosa)[ \t]*\n(?:NOTAS:[ \t]*([\s\S]*?)[ \t]*\n)?-{3,}[ \t]*\n([\s\S]*\S)/i);
     if (!m) return null;
-    const title = m[1].trim();
+    const title = m[1].trim(), about = (m[3] || "").trim();
     return { title: /^sem t[íi]tulo$/i.test(title) ? "" : title, author: "", kind: /poema/i.test(m[2]) ? "poem" : "prose",
-      text: m[3].replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(), doubts: [], how: "chat" };
+      about: /^sem notas\.?$/i.test(about) ? "" : about,
+      text: m[4].replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(), doubts: [], how: "chat" };
   }
   // claude.ai/new?q= opens a new chat with the text written in the message box, not sent (tested by the
   // owner on Android, 2026-12-03; undocumented outside the desktop app). The instructions are also copied,
@@ -2608,7 +2724,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     const added = [...files].slice(0, room);
     for (const f of added) pages.push({ file: f, url: URL.createObjectURL(f) });
     ed.src = "pages";
-    const fromOptions = layer() === "ed";
+    const fromOptions = layer() === "ed" || layer() === "tn"; // or from a text's notes
     if (fromOptions) pushLayer("ed2");
     edError(files.length > room ? `Cabem no máximo ${max} páginas de cada vez.` : "", "edPagesError");
     edError("");
@@ -2627,6 +2743,9 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     if (crop && crop.k === k && ed.step === "edCropStep") { crop.box = { ...FULL }; showCrop(); }
   }
   function renderPages() {
+    const forNotes = ed.mode === "notes" && Library.find(ed.id);
+    $("edPagesLead").textContent = !forNotes ? "As páginas são lidas por esta ordem. Junta todas as páginas do texto antes de continuar."
+      : "O Claude escreve as notas de «" + forNotes.title + "» a partir destas páginas." + ((forNotes.notes || "").trim() ? " Substituem as notas que já lá estão." : "");
     const ol = $("edPages");
     ol.textContent = "";
     pages.forEach((pg, k) => {
@@ -2835,6 +2954,14 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
         blobs = await Promise.all(pages.map(pg => shrink(pg, px, q)));
       }
       if (ac.signal.aborted) return;
+      if (ed.mode === "notes") {
+        const t = Library.find(ed.id), about = await Importer.notesFromPhotos(blobs, t, ac.signal);
+        if (ac.signal.aborted) return;
+        if (!about) { step("edPagesStep"); edError("Estas páginas não dizem nada para as notas deste texto. As notas ficaram como estavam.", "edPagesError"); return; }
+        Library.save({ ...(Library.find(ed.id) || t), notes: about });
+        history.back(); // to the notes, now written
+        return;
+      }
       const r = await Importer.fromPhotos(blobs, ac.signal);
       if (ac.signal.aborted) return;
       r.photos = await Promise.all(pages.map((pg, i) => uprightView(pg, r.turn[i] || 0)));
@@ -2880,10 +3007,11 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     if (!paragraphs.length) { edError("O texto está vazio.", "edSaveError"); return; }
     const title = $("edTitle").value.trim() || paragraphs[0].split(/\s+/).slice(0, 5).join(" ") + "…";
     edError("", "edSaveError");
+    const notes = $("edNotes").value.trim();
     if (ed.mode === "edit") {
       const old = Library.find(ed.id);
       const changed = JSON.stringify(old.paragraphs) !== JSON.stringify(paragraphs) || kindOf(old) !== kind;
-      Library.save({ ...old, title, kind, paragraphs });
+      Library.save({ ...old, title, kind, paragraphs, notes });
       if (changed) Store.setThrough(ed.id, -1);
       buildCatalogue();
       if (layer() === "ed") history.back();
@@ -2892,7 +3020,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     }
     const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const author = draft && draft.author ? draft.author : "";
-    Library.save({ id, title, author, kind, paragraphs, createdAt: Date.now() });
+    Library.save({ id, title, author, kind, paragraphs, notes, createdAt: Date.now() });
     draft = null; $("edPasteArea").value = ""; ed.step = "edChoose"; pages = []; ed.src = "paste";
     buildCatalogue();
     Store.setThrough(id, -1);
@@ -2955,6 +3083,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
       if (draft && ed.mode === "new") draft.kind = b.dataset.value;
     });
     $("edTitle").addEventListener("input", () => { if (draft && ed.mode === "new") draft.title = $("edTitle").value; });
+    $("edNotes").addEventListener("input", () => { if (draft && ed.mode === "new") draft.about = $("edNotes").value; });
     $("edText").addEventListener("input", () => { if (draft && ed.mode === "new") draft.text = $("edText").value; });
   }
 
@@ -2962,6 +3091,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
      One history entry per layer: catalogue ("cat") → text ("c") → preferences ("sheet"),
      and catalogue → editor options ("ed") → paste or pages ("ed2") → review ("ed3");
      from the pages, cropping one page ("edcrop") is a layer of its own.
+     From a text, its notes ("tn"), and above them the pages Claude writes the notes from ("ed2", "edcrop").
      From the catalogue's preferences, the reader's instructions for Claude ("notes") sit above "sheet".
      Editing an own text: text → editor ("ed", the review). Back steps down one layer. The on-screen ‹, tapping
      outside the sheet, Escape and dragging the sheet down go through history too, so
@@ -2991,12 +3121,14 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     if (afterPop) { const f = afterPop; afterPop = null; f(); return; }
     if (X_STEPS[v]) { if (xReady(v)) showX(v); else history.back(); return; }
     if (!xView.hidden) hideX();
+    if (!tnView.hidden && v !== "tn") hideTn();
+    if (v === "tn" && editor.hidden) { if (!tnView.hidden) return; if (current && !view.hidden) showTn(); else history.back(); return; }
     if (!notesView.hidden && v !== "notes") hideNotes();
     if (v === "notes") { if (notesView.hidden && !sheet.hidden) showNotes(); else if (sheet.hidden) history.back(); return; }
     if (!sheet.hidden && v !== "sheet") closeSheet();
     if (!editor.hidden) {
-      if (!isEd(v)) { leaveEditor(); if (v === "cat" && !view.hidden) showCatalogue(); return; }
-      if (ed.mode === "new") stepForLayer(v);
+      if (!isEd(v)) { leaveEditor(); if (v === "cat" && !view.hidden) showCatalogue(); else if (v === "tn" && !view.hidden) showTn(); return; }
+      if (ed.mode !== "edit") stepForLayer(v);
       return;
     }
     if (isEd(v)) { showEditor(); stepForLayer(v); return; }
@@ -3008,7 +3140,9 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     const s = Store.get();
     applyTheme();
     buildCatalogue(); // the order may have changed on another device
-    if (!editor.hidden) return;
+    // Another screen is open above: leave it and its place in history alone.
+    if (!tnView.hidden) { loadUnits(); return; }
+    if (!editor.hidden || !xView.hidden || !notesView.hidden) return;
     if (s.view === "contemplation" && byId(s.currentId)) open(s.currentId, false);
     else showCatalogue(false);
     syncLayers();
@@ -3023,6 +3157,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     bindCrop();
     bindReorder();
     bindNotes();
+    bindTn();
     bindExchange();
 
     $("backBtn").addEventListener("click", goBack);
@@ -3077,6 +3212,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     bindGestures($("stage"), next, prev);
 
     document.addEventListener("keydown", e => {
+      if (!tnView.hidden) { if (e.key === "Escape") { if (layer() === "tn") history.back(); else hideTn(); } return; }
       if (e.key === "Escape" && !xView.hidden) { if (X_STEPS[layer()]) history.back(); else hideX(); return; }
       if (e.key === "Escape" && !notesView.hidden) { if (layer() === "notes") history.back(); else hideNotes(); return; }
       if (e.key === "Escape" && !sheet.hidden) { requestCloseSheet(); return; }
@@ -3103,7 +3239,7 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     Library.onChange(() => {
       buildCatalogue();
       if (current && !byId(current.id)) showCatalogue();
-      else if (current) updateSkips(); // texts added or arranged on another device
+      else if (current) { updateSkips(); refreshTn(); } // texts added or arranged on another device
       if (!editor.hidden) $("edLocal").hidden = Library.status !== "local";
     });
     Store.onRemote(applyRemote);

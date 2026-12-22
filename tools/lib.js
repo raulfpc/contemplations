@@ -7,7 +7,8 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 // PAGE can be overridden to test another version, e.g. PAGE=/tmp/old.html node tools/check-affordances.js
 const PAGE = process.env.PAGE ? path.resolve(process.env.PAGE) : path.join(ROOT, 'app', 'index.html');
-const OUT = path.join(ROOT, 'out');
+// OUT_DIR gives each suite its own preview when several run at once (tools/check-all.js).
+const OUT = process.env.OUT_DIR ? path.resolve(process.env.OUT_DIR) : path.join(ROOT, 'out');
 
 // Wrap app/index.html exactly like the Artifact publisher does: the page is
 // authored without <html>/<head>/<body>; publishing adds this skeleton.

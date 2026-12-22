@@ -288,3 +288,20 @@ first-visit screen for a split second before his library arrived from the store.
 is still coming from the store and nothing is local yet, the list stays blank; the first-visit screen appears only
 once it is certain there are no texts (or after 5 s, if the store never answers). Viewers, who have no store, see
 it at once.
+
+## Notes on each text (2026-12-22, from an interview with the owner)
+
+- **What:** a summary of the contemplation's purpose and the object of the meditation (`text.notes`, plain text).
+  Not verbatim, unlike the text: the only thing Claude writes in its own words.
+- **Where:** a button beside Preferências on the text. One field, always editable, saved as typed (owner's choice
+  over a read view with "Editar"). Never shown while memorizing.
+- **From photos:** reading a new text also fills the notes, shown in the review. By default only from what the
+  pages say, empty otherwise; the owner's "Instruções para o Claude" win over that and decide what goes where. So
+  the cropper now says "só o que o Claude deve ler": the explanation around the text must stay in the photo.
+- **For a text already there:** "Ler das fotografias" on the notes screen, through the same pages and cropping
+  screens. The result **replaces** the notes (owner's choice; the pages screen says so), the text is never touched,
+  and if the pages say nothing the old notes stay. A new text in progress waits meanwhile. Hidden where the page
+  cannot read photos; the chat route's reply carries a `NOTAS:` field instead.
+- **Travel with the text:** exports, shared links and files. Different notes make a text "Diferente do teu", and the
+  comparison shows them. Files from before notes existed say nothing about them: no difference, nothing erased.
+- `npm run check` runs the suites side by side (`tools/check-all.js`): about 100 s, the same checks as one after another.

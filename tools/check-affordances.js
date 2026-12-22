@@ -99,6 +99,9 @@ const STATES = {
   'share-owner-link': async () => { await STATES['share-owner'](); await tap('#shareMake'); await page.waitForTimeout(300); },
   'share-viewer': async () => { await fresh(PREVIEW, '', { viewer: true }); await catSheet(); await tap('#shareBtn'); await page.waitForTimeout(200); },
   'share-text': async () => { await seedPoem(); await tap(`.cat-item[data-id="${POEM.id}"]`); await tap('#settingsBtn'); await tap('#shareTextBtn'); await page.waitForTimeout(200); },
+  'text-notes': async () => { await fresh(); await tap('.cat-item'); await tap('#notesBtn'); },
+  'text-notes-long': async () => { await seedTexts([{ ...TEXTS[0], notes: 'Uma linha de notas sobre este texto. '.repeat(90) }]); await tap('.cat-item'); await tap('#notesBtn'); },
+  'text-notes-pages': async () => { await STATES['text-notes'](); await page.setInputFiles('#tnFile', [PAGE, PAGE]); await page.waitForTimeout(400); },
   'editor-paste': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); },
   'editor-working': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); },
   'editor-review': async () => { await fresh(); await tap('#addBtn'); await tap('#edPaste'); await page.fill('#edPasteArea', POEM_TEXT); await tap('#edPasteGo'); await page.waitForTimeout(1600); },
@@ -183,6 +186,48 @@ const AFFORDANCES = [
       await tap('#prevTextBtn'); const t4 = await title();
       if (!ok) console.log('   skip', { list, atFirst, t1, t2, atLast, t3, t4 });
       return ok && t3 === TEXTS[0].title && t4 === TEXTS[1].title && await faded('prevTextBtn'); } },
+  { sel: '#notesBtn', does: 'opens this text\'s notes', test: async () => {
+      await STATES['text-notes']();
+      return await visible('tnView') && (await ev(() => document.getElementById('tnTitle').textContent)) === TEXTS[0].title; } },
+  { sel: '#tnArea', does: 'is always editable and saved as typed: kept after a reload, sent to the store, the text and the position untouched', test: async () => {
+      await STATES['memorize-mid'](); const i = await idx(); await tap('#notesBtn'); await tap('#tnArea');
+      await page.keyboard.type('O propósito'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('End'); await page.keyboard.type(' e o objeto.');
+      await back(); const same = (await idx()) === i && await visible('memorize');
+      const inStore = await ev(id => Object.entries(JSON.parse(localStorage.getItem('__mockdb') || '{}')).some(([k, v]) => k.endsWith('/texts/' + id) && v.notes === 'O propósito e o objeto.'), TEXTS[0].id);
+      await page.reload(); await page.waitForTimeout(500); await tap('#notesBtn');
+      const kept = (await page.inputValue('#tnArea')) === 'O propósito e o objeto.';
+      const text = await ev(([id, p]) => JSON.stringify(Library.find(id).paragraphs) === p, [TEXTS[0].id, JSON.stringify(TEXTS[0].paragraphs)]);
+      if (!(same && inStore && kept && text)) console.log('   tnArea', { same, inStore, kept, text });
+      return same && inStore && kept && text; } },
+  { sel: '#tnBack', does: 'returns to the text', test: async () => {
+      await STATES['text-notes'](); await tap('#tnBack');
+      return !(await visible('tnView')) && await visible('contemplation'); } },
+  { sel: '#tnBody', scroll: true, does: 'scrolls long notes with a touch drag', test: async () => {
+      await STATES['text-notes-long']();
+      const c = await center('#tnBody'); await drag(c.x, c.y + 120, 0, -250);
+      return await ev(() => document.getElementById('tnBody').scrollTop > 50); } },
+  { sel: '#tnPhotos', does: 'has Claude write the notes from photos of the pages: they replace the old ones, the text is untouched', test: async () => {
+      await fresh(); await ev(id => { Library.save({ ...Library.find(id), notes: 'Notas antigas' }); Store.set({ photoNotes: 'Nas notas, só o objeto.' }); }, TEXTS[0].id);
+      await tap('.cat-item'); await tap('#notesBtn');
+      const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
+      await tap('#tnPhotos'); const fc = await chooser; await fc.setFiles(PAGE); await page.waitForTimeout(400);
+      const cropping = fc.isMultiple() && await visible('edCropStep'); await tap('#edCropApply');
+      const lead = await ev(() => document.getElementById('edPagesLead').textContent);
+      const warned = lead.includes(TEXTS[0].title) && /Substituem/.test(lead);
+      await tap('#edReadPages'); await page.waitForTimeout(2000);
+      const written = await visible('tnView') && (await page.inputValue('#tnArea')) === 'Resumo do Claude.';
+      const call = await ev(() => window.__lastSample);
+      const asked = call.images === 1 && call.effort === 'high' && call.input.includes(TEXTS[0].title) && call.input.includes('Nas notas, só o objeto.');
+      const t = await ev(id => Library.find(id), TEXTS[0].id);
+      const kept = JSON.stringify(t.paragraphs) === JSON.stringify(TEXTS[0].paragraphs) && t.title === TEXTS[0].title && t.notes === 'Resumo do Claude.';
+      const same = await back() && await visible('contemplation') && await back() && await visible('catalogue');
+      if (!(cropping && warned && written && asked && kept && same)) console.log('   tnPhotos', { cropping, warned, written, asked, kept, same });
+      return cropping && warned && written && asked && kept && same; } },
+  { sel: '#edNotes', does: 'edits the notes saved with the text (Claude\'s, when it read photos)', test: async () => {
+      await STATES['editor-pages'](); await tap('#edReadPages'); await page.waitForTimeout(1900);
+      const fromClaude = (await page.inputValue('#edNotes')) === 'Resumo do Claude.';
+      await page.fill('#edNotes', 'As minhas notas'); await tap('#edSave'); await tap('#notesBtn');
+      return fromClaude && (await page.inputValue('#tnArea')) === 'As minhas notas'; } },
   { sel: '#restartBtn', does: 'first tap asks, second tap restarts; hidden when there is nothing to restart', test: async () => {
       await STATES['memorize-start']();
       const hiddenAtStart = await ev(() => +getComputedStyle(document.getElementById('restartBtn')).opacity === 0);
@@ -515,6 +560,7 @@ const AFFORDANCES = [
    the screens must come back in exactly the reverse order, and Back must never leave the page early. */
 const screen = () => ev(() => {
   const vis = id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; };
+  if (vis('tnView')) return 'text notes';
   if (vis('xView')) return ['impChoose', 'impPreview', 'impDiff', 'shareStep'].find(vis) || 'x?';
   if (vis('notesView')) return 'notes';
   if (vis('sheet')) return 'sheet';
@@ -552,6 +598,11 @@ const PATHS = [
     async () => { await page.setInputFiles('#edFile', [PAGE, PAGE]); await page.waitForTimeout(300); },
     () => tap('#edPages li:nth-child(2) .ed-page-open')]],
   ['catalogue → text → preferences', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#settingsBtn')]],
+  ['catalogue → text → notes', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#notesBtn')]],
+  ['catalogue → text → notes → a photo (cropping it)', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#notesBtn'),
+    async () => { await page.setInputFiles('#tnFile', [PAGE]); await page.waitForTimeout(400); }]],
+  ['catalogue → text → notes → pages → crop a page', () => STATES.catalogue(), [() => tap('.cat-item'), () => tap('#notesBtn'),
+    async () => { await page.setInputFiles('#tnFile', [PAGE, PAGE]); await page.waitForTimeout(400); }, () => tap('#edPages li:nth-child(1) .ed-page-open')]],
   ['catalogue → own poem → preferences', () => seedPoem(), [() => tap(`.cat-item[data-id="${POEM.id}"]`), () => tap('#settingsBtn')]],
   ['catalogue → preferences', () => STATES.catalogue(), [() => tap('.cat-head [data-open-settings]')]],
   ['catalogue → preferences → Importar → a file → its differences', () => STATES.catalogue(), [
@@ -645,6 +696,22 @@ const CONVENTIONS = [
   { name: 'a file that is not an export is refused with a clear message', test: async () => {
       await STATES['import-choose'](); await page.setInputFiles('#impFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await page.waitForTimeout(300);
       return await visible('impChoose') && /não é uma exportação/.test(await ev(() => document.getElementById('impError').textContent)); } },
+  { name: 'notes: Escape returns to the text; arrow keys while typing do not step through it', test: async () => {
+      await STATES['memorize-mid'](); const i = await idx(); await tap('#notesBtn'); await tap('#tnArea');
+      await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      return !(await visible('tnView')) && await visible('contemplation') && (await idx()) === i; } },
+  { name: 'notes: Cancelar while Claude reads returns to the pages, and Back to the notes, unchanged', test: async () => {
+      await STATES['text-notes-pages'](); await tap('#edReadPages'); await tap('#edCancel');
+      const pages = await visible('edPagesStep'); const same = await back(); await page.waitForTimeout(1700);
+      return pages && same && await visible('tnView') && (await page.inputValue('#tnArea')) === ''; } },
+  { name: 'notes: a new text in progress (its pages) waits untouched while notes are read for another', test: async () => {
+      await STATES['editor-pages'](); await back(); await back();
+      await tap('.cat-item'); await tap('#notesBtn'); await page.setInputFiles('#tnFile', [PAGE, PAGE, PAGE]); await page.waitForTimeout(400);
+      const three = (await ev(() => document.querySelectorAll('#edPages li').length)) === 3;
+      await tap('#edReadPages'); await page.waitForTimeout(1900); await back(); await back(); await tap('#addBtn');
+      return three && await visible('edPagesStep') && (await ev(() => document.querySelectorAll('#edPages li').length)) === 2
+        && (await ev(() => document.getElementById('edHeading').textContent)) === 'Novo texto'; } },
   { name: 'Escape closes the sheet', test: async () => {
       await STATES['sheet-from-contemplation'](); await page.keyboard.press('Escape'); await page.waitForTimeout(450);
       return !(await sheetOpen()); } },
@@ -797,7 +864,7 @@ function scanAffordances(selectors) {
   const browser = await launch();
   // A signed-in viewer with Claude available (slow enough to see the working step).
   ({ ctx, page } = await openPage(browser, { width: 390, height: 760, touch: true, open: false,
-    mock: { sample: { photos: { title: 'T', author: '', kind: 'poem', stanzas: [['Um verso']], doubts: [] }, paste: 'structure', delayMs: 1500 }, db: { writable: true } } }));
+    mock: { sample: { photos: { title: 'T', author: '', kind: 'poem', stanzas: [['Um verso']], doubts: [], about: 'Resumo do Claude.' }, paste: 'structure', delayMs: 1500 }, db: { writable: true } } }));
   cdp = await ctx.newCDPSession(page);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   await ctx.route('https://claude.ai/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Claude</title>' }));
@@ -840,6 +907,11 @@ function scanAffordances(selectors) {
     await browser.close(); return finish();
   }
 
+  // SHARD=0/n: discovery only; SHARD=1/n … (n-1)/n: an equal part each of the behaviours and conventions. All = the
+  // whole audit (tools/check-all.js runs them side by side). Without SHARD, everything runs in order.
+  const [shard, shards] = (process.env.SHARD || '').split('/').map(Number);
+  const mine = k => !shards || (shard > 0 && k % (shards - 1) === shard - 1);
+  if (!shards || shard === 0) {
   console.log('— Discovery: every element that looks interactive must be registered —');
   const seen = new Set();
   for (const [state, enter] of Object.entries(STATES)) {
@@ -851,16 +923,19 @@ function scanAffordances(selectors) {
     }
   }
   for (const a of AFFORDANCES) check(seen.has(a.sel), `registry entry "${a.sel}" was found on screen in some state (stale entries hide gaps)`);
+  }
 
   console.log('\n— Behaviour: each affordance does what it signals —');
-  for (const a of AFFORDANCES) {
+  for (const [k, a] of AFFORDANCES.entries()) {
+    if (!mine(k)) continue;
     let ok = false, err = '';
     try { ok = await a.test(); } catch (e) { err = ' (' + e.message.split('\n')[0] + ')'; }
     check(ok, `${a.sel}: ${a.does}${err}`);
   }
 
   console.log('\n— Platform conventions —');
-  for (const c of CONVENTIONS) {
+  for (const [k, c] of CONVENTIONS.entries()) {
+    if (!mine(k)) continue;
     let ok = false, err = '';
     try { ok = await c.test(); } catch (e) { err = ' (' + e.message.split('\n')[0] + ')'; }
     check(ok, c.name + err);

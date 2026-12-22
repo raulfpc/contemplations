@@ -56,6 +56,9 @@ const dir = path.join(OUT, 'shots');
         for (const t of [40, 50, 50, 60]) { await page.waitForTimeout(t); await shot(`${scheme}-${s}-frame-back-${made.length}`); }
         await page.waitForTimeout(400);
       }
+      await page.click('#notesBtn'); await page.waitForTimeout(250);
+      await page.fill('#tnArea', 'Propósito: gerar temor do renascimento inferior, para procurar proteção.\n\nObjeto: a determinação de evitar o perigo de renascer nos reinos inferiores.');
+      await shot(`${scheme}-${s}-text-notes`); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.click('#modeRead'); await page.waitForTimeout(300); await shot(`${scheme}-${s}-read`);
       await page.click('#modeMem'); await page.click('#settingsBtn'); await page.waitForTimeout(350); await shot(`${scheme}-${s}-settings`);
       // The catalogue with a text lifted for reordering, and a page being cropped.

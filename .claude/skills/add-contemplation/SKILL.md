@@ -44,6 +44,7 @@ Build the document by program (never retype the text after transcribing it):
   "author": "",
   "kind": "prose",
   "paragraphs": ["…", "…"],
+  "notes": "",
   "createdAt": 1796100000000,
   "updatedAt": 1796100000000
 }
@@ -55,6 +56,9 @@ Build the document by program (never retype the text after transcribing it):
   "Poema" by kind. Only add a group if he asks for one.
 - `kind`: `"poem"` if each verse should be its own line, in which case use `"\n"` between verses.
 - `paragraphs`: one string per printed paragraph or stanza.
+- `notes`: the text's notes, not verbatim: a short summary, in European Portuguese, of the purpose of the
+  contemplation and the object of the meditation, only from what the pages say; `""` if they don't. The owner's own
+  instructions (`photoNotes` in `data/users/me/state`) win. Never overwrite notes that are already there unasked.
 - `createdAt`: sets the order in the catalogue (book order).
 
 1. `ArtifactData` `action: "list"`, `collection: "data/users/me/library/texts"` to see what's there. It must

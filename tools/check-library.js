@@ -408,6 +408,59 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check((await titles(q)).length === 2, 'I: outside claude.ai (a plain browser, no accounts) the copy is used as it is');
   }
 
+  /* ---------- J. notes: from photos, from the chat, in files and in the comparison ---------- */
+  {
+    const NOTED = { ...TEXTS[0], notes: 'As minhas notas de sempre' };
+    const pg = { name: 'a.png', mimeType: 'image/png', buffer: makePng(600, 800) };
+    const arch = texts => ({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'contemplacoes', version: 1, texts })) });
+    const { page: p, errors } = await openPage(browser, { open: false, touch: true, seed: [NOTED, TEXTS[1]],
+      mock: { sample: { photos: { ...PHOTO_RESULT, about: '' }, delayMs: 50 }, db: { writable: true } } });
+    const noteOf = id => p.evaluate(id => Library.find(id).notes, id);
+    await p.waitForTimeout(400);
+    // The pages say nothing about it: nothing is replaced, and the reader is told.
+    await p.tap('.cat-item'); await p.waitForTimeout(300); await p.tap('#notesBtn'); await p.waitForTimeout(300);
+    await p.setInputFiles('#tnFile', [pg, pg]); await p.waitForTimeout(300); await p.tap('#edReadPages'); await p.waitForTimeout(900);
+    check(await noteOf(NOTED.id) === NOTED.notes && /ficaram como estavam/.test(await txt(p, 'edPagesError')), 'J: when the pages say nothing for the notes, the old ones stay and the reader is told');
+    await back(p); await back(p); await back(p);
+    // Exported, and sent with a share.
+    const all = await p.evaluate(async () => { document.querySelector('.cat-head [data-open-settings]').click(); await new Promise(r => setTimeout(r, 400)); document.getElementById('exportBtn').click(); await new Promise(r => setTimeout(r, 400)); return JSON.parse(window.__downloads[0].text); });
+    check(all.texts.find(t => t.id === NOTED.id).notes === NOTED.notes && all.texts.find(t => t.id === TEXTS[1].id).notes === '', 'J: an export carries the notes');
+    await p.tap('#shareBtn'); await p.waitForTimeout(400); await p.tap('#shareMake'); await p.waitForTimeout(400);
+    const shared = await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('__mockdb')); return o[Object.keys(o).find(k => k.startsWith('shares/'))].texts; });
+    check(shared.find(t => t.id === NOTED.id).notes === NOTED.notes, 'J: a shared link carries the notes');
+    await back(p);
+    // Received with other notes: different, compared word by word, and taken only if chosen.
+    await p.tap('#importBtn'); await p.waitForTimeout(300);
+    await p.setInputFiles('#impFile', arch([{ ...TEXTS[0], notes: 'As minhas notas novas' }, TEXTS[1]])); await p.waitForTimeout(400);
+    await p.tap('.imp-see'); await p.waitForTimeout(300);
+    const diff = await p.evaluate(() => ({ del: [...document.querySelectorAll('#diffBody del')].map(e => e.textContent).join(' '), ins: [...document.querySelectorAll('#diffBody ins')].map(e => e.textContent).join(' '), who: document.getElementById('diffBody').textContent }));
+    check(diff.del === 'de sempre' && diff.ins === 'novas' && /As tuas notas/.test(diff.who), 'J: a text whose notes differ is "Diferente do teu", and the comparison shows the notes');
+    await p.tap('#diffTake'); await p.waitForTimeout(400); await p.tap('#impApply'); await p.waitForTimeout(500);
+    check(await noteOf(NOTED.id) === 'As minhas notas novas', 'J: choosing the received version brings its notes');
+    // A file from before notes existed says nothing about them: not a difference, and never erases them.
+    await p.tap('.cat-head [data-open-settings]'); await p.waitForTimeout(400); await p.tap('#importBtn'); await p.waitForTimeout(300);
+    await p.setInputFiles('#impFile', arch([TEXTS[0]])); await p.waitForTimeout(400);
+    const same = /Já tens/.test(await txt(p, 'impList')) && !/Diferentes/.test(await txt(p, 'impList'));
+    await back(p);
+    await p.setInputFiles('#impFile', arch([{ ...TEXTS[0], title: 'Outro título' }])); await p.waitForTimeout(400);
+    await p.tap('.imp-choice [data-value="theirs"]'); await p.tap('#impApply'); await p.waitForTimeout(500);
+    check(same && await noteOf(NOTED.id) === 'As minhas notas novas' && await p.evaluate(id => Library.find(id).title, NOTED.id) === 'Outro título', 'J: a file from before notes existed never counts as different for them, nor erases them');
+    check(errors.length === 0, 'J: no page errors ' + errors.join('; '));
+    // The chat route (no photo reading here): the reply's NOTAS go to the notes, and the button is not offered.
+    const { page: q } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: false } });
+    await q.waitForTimeout(400); await q.tap('.cat-item'); await q.waitForTimeout(300); await q.tap('#notesBtn'); await q.waitForTimeout(400);
+    const hidden = !(await vis(q, 'tnPhotos')) && await vis(q, 'tnArea'); await back(q); await back(q);
+    const reply = async (notes) => {
+      await q.tap('#addBtn'); await q.waitForTimeout(400); await q.tap('#edPaste'); await q.waitForTimeout(200);
+      await q.fill('#edPasteArea', 'TÍTULO: Um título\nTIPO: prosa\n' + notes + '---\nO texto.'); await q.tap('#edPasteGo'); await q.waitForTimeout(400);
+      const r = [await q.inputValue('#edTitle'), await q.inputValue('#edText'), await q.inputValue('#edNotes')].join('|');
+      await q.tap('#edDiscard'); await q.waitForTimeout(400); await back(q); return r;
+    };
+    check(hidden, 'J: without photo reading, notes are typed: "Ler das fotografias" is not offered');
+    check(await reply('NOTAS: O propósito.\nO objeto.\n') === 'Um título|O texto.|O propósito.\nO objeto.' && await reply('NOTAS: Sem notas\n') === 'Um título|O texto.|' && await reply('') === 'Um título|O texto.|',
+      'J: a chat reply fills in the notes ("Sem notas" and older replies leave them empty)');
+  }
+
   /* ---------- D. closing the app right after saving ---------- */
   for (const writable of [false, true]) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,
