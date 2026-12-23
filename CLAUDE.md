@@ -163,6 +163,7 @@ sources/<id>/                  the original photographs + NOTES.md per contempla
 tools/                         preview builder and checks (Playwright)
 docs/BRIEF.md                  the owner's original request, verbatim
 docs/DESIGN.md                 decisions, formulas, what was tried and why
+docs/INSTRUCOES-CLAUDE.md      the owner's instructions for reading photos (pasted in the app), with test results
 docs/mockup.jpg                the owner's visual mockup (ignore its progress bar / %)
 .claude/skills/                add-contemplation, visual-qa
 ```
