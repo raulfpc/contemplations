@@ -1,4 +1,5 @@
 <title>Contemplações</title>
+<meta name="claude:search" content="Aplicação para decorar textos palavra por palavra: orações, contemplações, poemas. O texto revela-se com um deslize, por palavra, frase, verso ou estrofe, em letra grande sobre fundo creme ou escuro. Cada texto tem notas; adiciona-se por fotografias ou colando. Também: app de memorização, memorizar textos, memorize texts word by word.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Biblioteca pessoal de contemplações para memorizar palavra a palavra.">
 <style>
@@ -222,7 +223,11 @@ svg { display: block; }
 .restart[disabled] { opacity: 0; pointer-events: none; }
 
 /* ---------- Reading ---------- */
+.reading { display: flex; flex-direction: column; position: relative; }
+.read-bar { flex: none; display: flex; justify-content: space-between; align-items: center; height: 92px; padding-bottom: 8px; margin-inline: -12px; } /* 《 》 exactly where they are when memorizing */
+.read-bar[hidden] { display: none; }
 .read {
+  flex: 1; min-height: 0;
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
   padding: 28px max(22px, env(safe-area-inset-right, 0px)) 56px max(22px, env(safe-area-inset-left, 0px));
@@ -460,6 +465,8 @@ a.ed-option { color: inherit; text-decoration: none; }
   .skip { position: absolute; bottom: 4px; }
   .skip.prev-text { left: 0; margin-left: -6px; }
   .skip.next-text { right: 0; margin-right: -6px; }
+  .read-bar { display: contents; }
+  .reading.skips .read { padding-inline: calc(var(--gutter-l) + 48px) calc(var(--gutter-r) + 48px); } /* the text clears the corner buttons */
   .restart { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); }
   /* The hint shares the bottom strip with ↺: centred at the start (↺ is hidden then), beside ↺ at the end. */
   .hint { bottom: 22px; }
@@ -576,8 +583,18 @@ a.ed-option { color: inherit; text-decoration: none; }
       </div>
     </div>
 
-    <div class="panel read" id="read" hidden>
-      <article id="readText" lang="pt"></article>
+    <div class="panel reading" id="reading" hidden>
+      <div class="read" id="read">
+        <article id="readText" lang="pt"></article>
+      </div>
+      <div class="read-bar" id="readBar">
+        <button class="skip prev-text" id="readPrevBtn" aria-label="Texto anterior da lista">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5L5.5 12l6.5 6.5"/><path d="M18.5 5.5L12 12l6.5 6.5"/></svg>
+        </button>
+        <button class="skip next-text" id="readNextBtn" aria-label="Texto seguinte da lista">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5l6.5 6.5-6.5 6.5"/><path d="M5.5 5.5L12 12l-6.5 6.5"/></svg>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -1615,7 +1632,7 @@ function bindGestures(stage, onNext, onPrev) {
 const App = (() => {
   const $ = id => document.getElementById(id);
   const catalogue = $("catalogue"), view = $("contemplation"), editor = $("editor");
-  const memPanel = $("memorize"), readPanel = $("read");
+  const memPanel = $("memorize"), readPanel = $("reading");
   const prevBtn = $("prevBtn"), nextBtn = $("nextBtn"), restartBtn = $("restartBtn"), hint = $("hint");
   const sheet = $("sheet");
   let current = null, atoms = [], restartTimer = 0, deleteTimer = 0, wakeLock = null;
@@ -2373,21 +2390,24 @@ const App = (() => {
   const listIds = () => [...orderedMine(), ...CONTEMPLATIONS].map(c => c.id);
   function updateSkips() {
     const ids = listIds(), k = current ? ids.indexOf(current.id) : -1, one = ids.length < 2 || k < 0;
-    $("prevTextBtn").hidden = $("nextTextBtn").hidden = one;
+    $("prevTextBtn").hidden = $("nextTextBtn").hidden = $("readBar").hidden = one;
+    readPanel.classList.toggle("skips", !one);
     $("controls").classList.toggle("single", one);
-    $("prevTextBtn").disabled = k <= 0;
-    $("nextTextBtn").disabled = k < 0 || k >= ids.length - 1;
+    $("prevTextBtn").disabled = $("readPrevBtn").disabled = k <= 0;
+    $("nextTextBtn").disabled = $("readNextBtn").disabled = k < 0 || k >= ids.length - 1;
   }
   // 《 》: the same screen with the previous or next text (no new history entry: Back still goes to the
   // list in one step). A text is resumed where it was left; one already finished starts again, like a new track.
+  // While reading, the next text opens at its top and no memorizing position changes.
   function skipText(step) {
     if (!sheet.hidden || !current) return;
     const ids = listIds(), id = ids[ids.indexOf(current.id) + step];
     const c = id && byId(id); if (!c) return;
     const last = TextModel.atoms(c).length - 1;
-    if ((Store.get().through[id] ?? -1) >= last) Store.setThrough(id, -1);
+    if (!memPanel.hidden && (Store.get().through[id] ?? -1) >= last) Store.setThrough(id, -1);
     disarmRestart();
     open(id);
+    $("read").scrollTop = 0;
   }
   function updateControls() {
     updateSkips();
@@ -3208,6 +3228,8 @@ Depois do bloco, numa lista curta, as palavras que não conseguiste ler com cert
     nextBtn.addEventListener("click", next);
     $("prevTextBtn").addEventListener("click", () => skipText(-1));
     $("nextTextBtn").addEventListener("click", () => skipText(1));
+    $("readPrevBtn").addEventListener("click", () => skipText(-1));
+    $("readNextBtn").addEventListener("click", () => skipText(1));
     restartBtn.addEventListener("click", onRestart);
     bindGestures($("stage"), next, prev);
 

@@ -304,4 +304,9 @@ it at once.
   cannot read photos; the chat route's reply carries a `NOTAS:` field instead.
 - **Travel with the text:** exports, shared links and files. Different notes make a text "Diferente do teu", and the
   comparison shows them. Files from before notes existed say nothing about them: no difference, nothing erased.
-- `npm run check` runs the suites side by side (`tools/check-all.js`): about 100 s, the same checks as one after another.
+- `npm run check` runs the suites side by side (`tools/check-all.js`): about 60 s, the same checks as one after another.
+
+**Also while reading (2026-12-26, owner's request).** "Ler" has the same 《 》 in the same place, so they do not move
+when switching modes. The next text opens at its top and stays in "Ler". No memorizing position changes there: a
+finished text starts again only when skipped to while memorizing. In landscape the buttons take the bottom corners
+and the text keeps clear of them.

@@ -1,4 +1,4 @@
-// Runs every check, several at a time (two per processor: they mostly wait for animations), each with its own preview
+// Runs every check, several at a time (three per processor: they mostly wait for animations), each with its own preview
 // folder so they cannot interfere. Same checks as running the files one by one; exits 1 if any fails.
 //   node tools/check-all.js            JOBS=1 to run them in order
 const { spawn } = require('child_process');
@@ -6,12 +6,12 @@ const os = require('os');
 const path = require('path');
 const SHARDS = 9; // the affordance audit: discovery + eight parts
 const SUITES = [ // the longest first
-  { name: 'library', file: 'check-library.js' },
+  ...['BC', 'AE', 'FGH', 'IJD'].map(PART => ({ name: `library ${PART}`, file: 'check-library.js', env: { PART } })),
   ...Array.from({ length: SHARDS }, (_, k) => ({ name: `affordances ${k}/${SHARDS}`, file: 'check-affordances.js', env: { SHARD: `${k}/${SHARDS}` } })),
   { name: 'geometry', file: 'check-geometry.js' },
   { name: 'interactions', file: 'check-interactions.js' }, { name: 'text', file: 'check-text.js' },
 ];
-const jobs = Number(process.env.JOBS) || Math.max(2, Math.min(SUITES.length, os.cpus().length * 2));
+const jobs = Number(process.env.JOBS) || Math.max(2, Math.min(SUITES.length, os.cpus().length * 3));
 let failed = 0;
 const run = s => new Promise(done => {
   const t0 = Date.now(); let out = '';

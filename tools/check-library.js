@@ -22,6 +22,9 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   doubts: ['lêem', 'The first stanza continues from a previous page not shown, so its beginning may be missing.', 'palavrainexistente'],
   notes: ['O texto parece continuar numa página seguinte.'] };
 
+// PART=AB runs only those sections (tools/check-all.js runs the parts side by side); without it, all of them.
+const on = letter => !process.env.PART || process.env.PART.includes(letter);
+
 (async () => {
   const browser = await launch();
   const vis = (p, id) => p.evaluate(id => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetWidth; }, id);
@@ -30,7 +33,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   const back = async p => { await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(400); };
 
   /* ---------- A. a plain browser ---------- */
-  {
+  if (on('A')) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true });
     await p.tap('#addBtn'); await p.waitForTimeout(300);
     check(await vis(p, 'editor') && await vis(p, 'edChoose'), 'A: + opens the editor at the choice step');
@@ -92,7 +95,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- B. signed-in owner: Claude and sync ---------- */
-  {
+  if (on('B')) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,
       mock: { sample: { photos: PHOTO_RESULT, paste: 'structure', delayMs: 400 }, db: { writable: true } } });
     await p.waitForTimeout(300);
@@ -175,7 +178,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- C. a visitor who may only view ---------- */
-  {
+  if (on('C')) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,
       mock: { sample: { photos: PHOTO_RESULT, paste: 'structure', delayMs: 50 }, db: { writable: false } } });
     await p.waitForTimeout(300);
@@ -189,7 +192,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- E. inside Claude, but photo reading not offered ---------- */
-  for (const [label, mock] of [
+  if (on('E')) for (const [label, mock] of [
     ['signed out', { sample: false, db: false, user: false }],
     ['another account (Claude runs only for the owner)', { sample: false, db: { writable: false } }],
   ]) {
@@ -224,7 +227,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
       `E: ${label}: and "Guardar" saves it as a poem, ready to memorize`);
     check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
   }
-  {
+  if (on('E')) {
     // The clipboard refuses: the instructions are shown, selected, ready to copy by hand.
     const { ctx, page: p, errors } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: false } });
     await ctx.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } }); });
@@ -237,7 +240,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(await vis(p, 'edChatPrompt') && sel && /copia-as daqui/.test(await txt(p, 'edChatMsg')), 'E: if copying is refused, the instructions are also shown selected, to copy by hand');
     check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
   }
-  {
+  if (on('E')) {
     // The reply typed or pasted without a paste event (e.g. dictated): "Continuar" recognises it too; prose stays prose.
     const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: false } });
     await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(300); await p.tap('#edPaste');
@@ -250,14 +253,14 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT && await p.inputValue('#edTitle') === '', 'E: an ordinary paste still works as before');
     check(errors.length === 0, 'E: no page errors ' + errors.join('; '));
   }
-  {
+  if (on('E')) {
     const { page: p } = await openPage(browser, { open: false, touch: true, mock: { sample: { photos: PHOTO_RESULT }, db: { writable: true } } });
     await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
     check(await vis(p, 'edPhotos') && !(await vis(p, 'edChat')), 'E: the owner, who has photo reading, sees "Fotografias" and not the chat option');
   }
 
   /* ---------- F. a Free plan: no "complex" model family, fewer bytes per call ---------- */
-  {
+  if (on('F')) {
     // A photo of noise compresses badly: a large page, like a phone photo of print.
     const W = 1600, raw = Buffer.alloc(W * (W * 3 + 1));
     let x = 2463534242; for (let i = 0; i < raw.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; raw[i] = x & 255; }
@@ -282,7 +285,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
     check(await vis(p, 'edReview') && await p.inputValue('#edText') === POEM_TEXT, 'F: and the transcription arrives in the review');
     check(errors.length === 0, 'F: no page errors ' + errors.join('; '));
   }
-  {
+  if (on('F')) {
     const { page: p } = await openPage(browser, { open: false, touch: true,
       mock: { sample: { photos: { error: 'transform_error' } }, db: { writable: true } } });
     await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
@@ -298,7 +301,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- G. photos taken sideways are shown upright in the review, without the reader turning them ---------- */
-  {
+  if (on('G')) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,
       mock: { sample: { photos: { ...PHOTO_RESULT, turn: [90, 0] }, delayMs: 50 }, db: { writable: true } } });
     await p.waitForTimeout(300); await p.tap('#addBtn'); await p.waitForTimeout(400);
@@ -316,7 +319,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- H. Exportar, clear the browser, Importar: everything comes back ---------- */
-  {
+  if (on('H')) {
     const { page: p, ctx, errors } = await openPage(browser, { open: false, touch: true, seed: [...TEXTS, POEM], mock: { sample: false, db: false } });
     await p.waitForTimeout(300);
     await p.evaluate(([a, b]) => {
@@ -350,7 +353,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- I. one browser, several claude.ai accounts; old copies; deletions that must reach the store ---------- */
-  {
+  if (on('I')) {
     const titles = q => q.evaluate(() => [...document.querySelectorAll('.cat-title')].map(t => t.textContent));
     const as = async (q, who) => { await q.evaluate(w => { if (w) localStorage.setItem('__mockuser', JSON.stringify(w)); else localStorage.removeItem('__mockuser'); }, who); await q.reload(); await q.waitForTimeout(500); };
     const { page: p, errors } = await openPage(browser, { open: false, touch: true, mock: { sample: false, db: { writable: true } } });
@@ -409,7 +412,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- J. notes: from photos, from the chat, in files and in the comparison ---------- */
-  {
+  if (on('J')) {
     const NOTED = { ...TEXTS[0], notes: 'As minhas notas de sempre' };
     const pg = { name: 'a.png', mimeType: 'image/png', buffer: makePng(600, 800) };
     const arch = texts => ({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'contemplacoes', version: 1, texts })) });
@@ -462,7 +465,7 @@ const PHOTO_RESULT = { title: 'Autopsicografia', author: 'Fernando Pessoa', kind
   }
 
   /* ---------- D. closing the app right after saving ---------- */
-  for (const writable of [false, true]) {
+  if (on('D')) for (const writable of [false, true]) {
     const { page: p, errors } = await openPage(browser, { open: false, touch: true,
       mock: { sample: { photos: PHOTO_RESULT, paste: 'structure', delayMs: 30 }, db: { writable } } });
     await p.waitForTimeout(300);

@@ -228,6 +228,25 @@ const AFFORDANCES = [
       const fromClaude = (await page.inputValue('#edNotes')) === 'Resumo do Claude.';
       await page.fill('#edNotes', 'As minhas notas'); await tap('#edSave'); await tap('#notesBtn');
       return fromClaude && (await page.inputValue('#tnArea')) === 'As minhas notas'; } },
+  { sel: '#readPrevBtn, #readNextBtn', does: '《 》 while reading: the previous / next text, still reading, from its top; faded at the ends; positions untouched', test: async () => {
+      await STATES['catalogue-long'](); await ev(id => Store.setThrough(id, 1e6), LONG[1].id);
+      const list = await ev(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.id));
+      await tap('.cat-item'); const m = await box('#nextTextBtn'); await tap('#modeRead'); const r = await box('#readNextBtn');
+      const cur = () => ev(() => Store.get().currentId);
+      const faded = id => ev(id => { const b = document.getElementById(id); return b.disabled && +getComputedStyle(b).opacity < .5; }, id);
+      const samePlace = Math.abs(m.x - r.x) < 1 && Math.abs(m.y - r.y) < 1, atFirst = await faded('readPrevBtn');
+      await ev(() => { document.getElementById('read').scrollTop = 300; });
+      await tap('#readNextBtn'); const one = await cur();
+      const top = await ev(() => document.getElementById('read').scrollTop === 0) && await visible('read');
+      const shown = await ev(() => document.getElementById('readText').textContent.startsWith(Library.find(Store.get().currentId).paragraphs[0]));
+      const kept = (await ev(id => Store.get().through[id], LONG[1].id)) === 1e6;
+      await tap('#readNextBtn'); const two = await cur(); await tap('#readPrevBtn'); const back1 = await cur();
+      await ev(ids => Store.set({ order: ids }), [...list.slice(2), list[0], list[1]]); await tap('#readPrevBtn'); await tap('#readNextBtn');
+      const atLast = await faded('readNextBtn');
+      const same = await back() && await visible('catalogue');
+      const ok = samePlace && atFirst && one === list[1] && top && shown && kept && two === list[2] && back1 === list[1] && atLast && same;
+      if (!ok) console.log('   read skips', { samePlace, atFirst, one, top, shown, kept, two, back1, atLast, same, list: list.slice(0, 3) });
+      return ok; } },
   { sel: '#restartBtn', does: 'first tap asks, second tap restarts; hidden when there is nothing to restart', test: async () => {
       await STATES['memorize-start']();
       const hiddenAtStart = await ev(() => +getComputedStyle(document.getElementById('restartBtn')).opacity === 0);
@@ -662,8 +681,9 @@ const CONVENTIONS = [
       const same = await back();
       return fresh2 && resumed && kept && same && await visible('catalogue') && await ev(() => !history.state || history.state.ctp === 'cat'); } },
   { name: '《 》 are not shown when the list has a single text', test: async () => {
-      await seedTexts([TEXTS[0]]); await tap('.cat-item');
-      return !(await visible('prevTextBtn')) && !(await visible('nextTextBtn')) && await visible('prevBtn') && await visible('nextBtn'); } },
+      await seedTexts([TEXTS[0]]); await tap('.cat-item'); await tap('#modeRead');
+      const reading = await visible('read') && !(await visible('readPrevBtn')) && !(await visible('readNextBtn')); await tap('#modeMem');
+      return reading && !(await visible('prevTextBtn')) && !(await visible('nextTextBtn')) && await visible('prevBtn') && await visible('nextBtn'); } },
   { name: 'at 360 px wide, "Recomeçar?" fits between the step arrows', test: async () => {
       await page.setViewportSize({ width: 360, height: 640 });
       await STATES['memorize-mid'](); await tap('#restartBtn');
